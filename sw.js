@@ -1,11 +1,15 @@
 ﻿// Life OS — service worker: abre rápido e funciona sem internet (a casca do app).
 // Os dados (Supabase) sempre vão para a rede.
-const CACHE = 'lifeos-v6';
+const CACHE = 'lifeos-v7';
 const CASCA = ['./', 'index.html', 'estilo.css', 'app.js', 'nucleo.js', 'dados.js', 'financas.js', 'manifest.webmanifest',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/apple-touch-icon.png'];
 
 self.addEventListener('install', (ev) => {
-  ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting()));
+  // cache: 'reload' busca direto no servidor, sem usar o cache HTTP do navegador
+  // (o GitHub Pages manda guardar por 10 min, o que trazia arquivos antigos para a versão nova)
+  ev.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(CASCA.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (ev) => {
   ev.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
@@ -18,10 +22,13 @@ self.addEventListener('fetch', (ev) => {
   const proprio = url.origin === self.location.origin;
   const cdn = url.hostname === 'cdn.jsdelivr.net';
   if (!proprio && !cdn) return; // Supabase e o resto: direto na rede
-  // devolve do cache na hora e atualiza em segundo plano
+  // devolve do cache na hora e atualiza em segundo plano (os próprios arquivos sempre conferidos no servidor)
   ev.respondWith(caches.open(CACHE).then(async (c) => {
     const guardado = await c.match(req, { ignoreSearch: proprio });
-    const rede = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => guardado);
+    // (pela URL: um pedido de navegação não pode ser copiado com outras opções)
+    const rede = fetch(proprio ? req.url : req, proprio ? { cache: 'no-cache' } : undefined)
+      .then((r) => { if (r.ok) c.put(req, r.clone()); return r; })
+      .catch(() => guardado);
     return guardado || rede;
   }));
 });
