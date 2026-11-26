@@ -81,7 +81,7 @@ function abaRenda(f) {
   const i = f.meses.findIndex((m) => m.chave === f.chave);
   const ant = f.meses[i - 1], prox = f.meses[i + 1];
   const opts = f.meses.map((m) => `<option value="${esc(m.chave)}"${m.chave === f.chave ? ' selected' : ''}>${esc(m.rotulo)}${m.atual ? ' · atual' : ''}</option>`).join('');
-  let h = `<section class="fbox">
+  return `<section class="fbox">
     <div class="fnav"><h2>${esc(f.nome)}</h2><div>
       <button type="button" class="icone" data-acao="fin-mes" data-mes="${esc(ant?.chave || '')}" ${ant ? '' : 'disabled'} aria-label="Mês anterior">‹</button>
       <select id="fin-sel" aria-label="Mês">${opts}</select>
@@ -90,57 +90,90 @@ function abaRenda(f) {
       <div><small>Sobra</small><b class="${t.sobra < 0 ? 'neg' : 'pos'}">${rs0(t.sobra)}</b></div></div>
     ${fluxoSvg(f)}
     ${t.saldoLivre < -0.005 ? `<p class="ferro">O planejado passa da renda em <b>${rs(-t.saldoLivre)}</b>.</p>` : ''}
-    <p class="fsub">Valores planejados do mês, não gastos realizados.</p>
+    <p class="fsub">Valores planejados do mês, não gastos realizados. Itens com valor zero ficam de fora; a largura das faixas é proporcional ao valor.</p>
   </section>`;
-  const grupo = (titulo, cor, itens) => {
-    const pos = (itens || []).filter((x) => x.valor > 0.004).sort((a, b) => b.valor - a.valor);
-    if (!pos.length) return '';
-    return `<section class="fbox"><h2><i class="fdot" style="background:${cor}"></i>${titulo}</h2>${pos.map((x) =>
-      `<div class="flinha"><span>${esc(x.nome)}</span><span><b>${rs(x.valor)}</b> <span class="fmuted">${t.renda > 0 ? pctTxt(x.valor / t.renda) : ''}</span></span></div>`).join('')}</section>`;
-  };
-  h += grupo('Custos fixos', CORES.fixos, f.fixos) + grupo('Custos variáveis (metas)', CORES.variaveis, f.variaveis) + grupo('Economia planejada', CORES.economia, f.economia);
-  return h;
 }
 
-/** Fluxo em duas colunas: pessoas → custos fixos / variáveis / economia / saldo livre. Só desenho. */
+/**
+ * "Para onde vai a renda" em três níveis, como no Ritmo:
+ * renda familiar (pessoas empilhadas) → custos fixos / variáveis / economia / saldo livre → cada item.
+ * As faixas da renda seguem a ordem do empilhamento (sem cruzar). Só desenho: os valores vêm prontos.
+ */
 function fluxoSvg(f) {
   const t = f.totais;
-  const pessoas = (f.pessoas || []).filter((p) => p.valor > 0.004).sort((a, b) => b.valor - a.valor);
+  const pos = (a) => (a || []).filter((x) => x.valor > 0.004).sort((a, b) => b.valor - a.valor);
+  const pessoas = pos(f.pessoas);
   const grupos = [
-    { nome: 'Custos fixos', valor: t.fixos, cor: CORES.fixos },
-    { nome: 'Custos variáveis', valor: t.variaveis, cor: CORES.variaveis },
-    { nome: 'Economia planejada', valor: t.economia, cor: CORES.economia },
-    { nome: 'Saldo livre', valor: Math.max(0, t.saldoLivre), cor: CORES.livre },
+    { nome: 'Custos fixos', valor: t.fixos, cor: CORES.fixos, itens: pos(f.fixos) },
+    { nome: 'Custos variáveis', valor: t.variaveis, cor: CORES.variaveis, itens: pos(f.variaveis) },
+    { nome: 'Economia planejada', valor: t.economia, cor: CORES.economia, itens: [], fim: true },
+    { nome: 'Saldo livre previsto', valor: Math.max(0, t.saldoLivre), cor: CORES.livre, itens: [], fim: true },
   ].filter((g) => g.valor > 0.004);
-  const somaP = pessoas.reduce((s, p) => s + p.valor, 0), somaG = grupos.reduce((s, g) => s + g.valor, 0);
-  if (!(somaP > 0) || !(somaG > 0)) return '';
-  const W = 340, bw = 8, alt = 230, gap = 14, topo = 6;
-  const escala = (alt - gap * (Math.max(pessoas.length, grupos.length) - 1)) / Math.max(somaP, somaG);
-  let y = topo;
-  const P = pessoas.map((p) => { const n = { ...p, y, h: p.valor * escala, sai: y }; y += n.h + gap; return n; });
-  // centraliza a coluna menor
-  const altP = y - gap - topo;
-  y = topo;
-  const G = grupos.map((g) => { const n = { ...g, y, h: g.valor * escala, chega: y }; y += n.h + gap; return n; });
-  const altG = y - gap - topo, dif = Math.abs(altP - altG) / 2;
-  for (const n of altP < altG ? P : G) { n.y += dif; n.sai = n.chega = n.y; }
-  const H = Math.max(P.at(-1).y + P.at(-1).h, G.at(-1).y + G.at(-1).h) + topo;
-  const x0 = bw, x1 = W - bw, mx = W / 2;
-  const fitas = [];
-  // cada pessoa se divide entre os grupos na proporção do planejado (só para desenhar as faixas)
-  for (const p of P) for (const g of G) {
-    const h = p.h * (g.valor / somaG);
-    if (h < 0.3) continue;
-    fitas.push(`<path d="M${x0},${p.sai} C${mx},${p.sai} ${mx},${g.chega} ${x1},${g.chega} L${x1},${g.chega + h} C${mx},${g.chega + h} ${mx},${p.sai + h} ${x0},${p.sai + h} Z" fill="${g.cor}" fill-opacity=".28"/>`);
-    p.sai += h; g.chega += h;
-  }
-  const rotulo = (x, yy, h, anchor, nome, valor) => {
-    const cy = yy + h / 2;
-    return `<text x="${x}" y="${cy - 2}" text-anchor="${anchor}" class="fx-nome">${esc(nome)}</text><text x="${x}" y="${cy + 11}" text-anchor="${anchor}" class="fx-val">${rs0(valor)}</text>`;
+  const R = t.renda, base = Math.max(R, grupos.reduce((s, g) => s + g.valor, 0));
+  if (!(base > 0) || !pessoas.length) return '';
+
+  const larg = typeof window !== 'undefined' ? window.innerWidth - 66 : 340;
+  const W = Math.round(Math.max(300, Math.min(560, larg)));
+  const bw = 5, x0 = 0, x1 = Math.round(W * 0.29), x2 = Math.round(W * 0.49), xl = x2 + bw + 7;
+  const k = 300 / base, SLOT = 19, topo = 34, cabGrupo = 30;
+  const pct = (v) => (R > 0 ? `${((v / R) * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : '');
+  const maxNome = Math.max(8, Math.floor((W - xl - 58) / 6.2));
+  const corta = (s) => (s.length > maxNome ? `${s.slice(0, maxNome - 1)}…` : s);
+  const fitas = [], barras = [], textos = [];
+  const fita = (xa, ya, xb, yb, h, cor, op) => {
+    const mx = (xa + xb) / 2;
+    fitas.push(`<path d="M${xa},${ya.toFixed(1)} C${mx},${ya.toFixed(1)} ${mx},${yb.toFixed(1)} ${xb},${yb.toFixed(1)} L${xb},${(yb + h).toFixed(1)} C${mx},${(yb + h).toFixed(1)} ${mx},${(ya + h).toFixed(1)} ${xa},${(ya + h).toFixed(1)} Z" fill="${cor}" fill-opacity="${op}"/>`);
   };
-  return `<svg class="fxsvg" viewBox="0 0 ${W} ${H.toFixed(0)}" role="img" aria-label="Fluxo da renda de ${esc(f.nome)}">
-    ${fitas.join('')}
-    ${P.map((p) => `<rect x="0" y="${p.y}" width="${bw}" height="${Math.max(2, p.h)}" rx="2" fill="var(--primaria)"/>${rotulo(bw + 6, p.y, p.h, 'start', p.nome, p.valor)}`).join('')}
-    ${G.map((g) => `<rect x="${x1}" y="${g.y}" width="${bw}" height="${Math.max(2, g.h)}" rx="2" fill="${g.cor}"/>${rotulo(x1 - 6, g.y, g.h, 'end', g.nome, g.valor)}`).join('')}
-  </svg>`;
+  const barra = (x, y, h, cor) => barras.push(`<rect x="${x}" y="${y.toFixed(1)}" width="${bw}" height="${Math.max(1.5, h).toFixed(1)}" rx="1.5" fill="${cor}"/>`);
+  const texto = (x, y, s, cls, anchor = 'start') => textos.push(`<text x="${x}" y="${y.toFixed(1)}" class="${cls}" text-anchor="${anchor}">${esc(s)}</text>`);
+
+  // ---- coluna 2 (grupos) e coluna 3 (itens)
+  let y = topo;
+  for (const g of grupos) {
+    if (!g.fim) y += cabGrupo; // nome do grupo vai em cima da barra
+    g.y = y; g.h = g.valor * k;
+    barra(x1, g.y, g.h, g.cor);
+    if (g.fim) {
+      texto(x1 + bw + 7, g.y + Math.max(g.h, 2) / 2 - 1, g.nome, 'fx-nome');
+      texto(x1 + bw + 7, g.y + Math.max(g.h, 2) / 2 + 12, `${rs(g.valor)} · ${pct(g.valor)}`, 'fx-val');
+      y = g.y + Math.max(g.h, 26) + 14;
+      continue;
+    }
+    // título acima da barra, avançando sobre a coluna de itens (que só começa na altura da barra)
+    texto(x1, g.y - 18, g.nome, 'fx-nome');
+    texto(x1, g.y - 6, `${rs(g.valor)} · ${pct(g.valor)}`, 'fx-val');
+    let ySai = g.y, yi = g.y;
+    for (const it of g.itens) {
+      const h = it.valor * k;
+      barra(x2, yi, h, g.cor);
+      fita(x1 + bw, ySai, x2, yi, h, g.cor, 0.45);
+      const cy = yi + Math.max(h, 1.5) / 2 + 4;
+      texto(xl, cy, corta(it.nome), 'fx-item');
+      texto(W, cy, rs0(it.valor), 'fx-val', 'end');
+      ySai += h; yi += Math.max(h + 4, SLOT); // respiro entre os itens, como no Ritmo
+    }
+    y = Math.max(g.y + g.h, yi) + 16;
+  }
+  const H = y + 4;
+
+  // ---- coluna 1 (renda familiar: pessoas empilhadas) e as faixas até os grupos, em ordem
+  texto(0, 12, 'Renda familiar', 'fx-nome');
+  texto(0, 25, `${rs(R)} · 100%`, 'fx-val');
+  let acc = 0;
+  for (const p of pessoas) {
+    const a = acc, b = acc + p.valor; acc = b;
+    const yp = topo + a * k, hp = p.valor * k;
+    barra(x0, yp, hp, 'var(--primaria)');
+    let ga = 0;
+    for (const g of grupos) {
+      const c = ga, d = ga + g.valor; ga = d;
+      const ini = Math.max(a, c), fim = Math.min(b, d);
+      if (fim - ini > 0.004) fita(x0 + bw, topo + ini * k, x1, g.y + (ini - c) * k, (fim - ini) * k, g.cor, 0.35);
+    }
+    texto(bw + 7, yp + hp / 2 - 1, p.nome, 'fx-nome');
+    texto(bw + 7, yp + hp / 2 + 12, rs0(p.valor), 'fx-val');
+  }
+
+  return `<svg class="fxsvg" viewBox="0 0 ${W} ${Math.round(H)}" style="max-width:${W}px" role="img" aria-label="Para onde vai a renda de ${esc(f.nome)}">
+    ${fitas.join('')}${barras.join('')}${textos.join('')}</svg>`;
 }

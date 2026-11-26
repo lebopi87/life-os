@@ -211,7 +211,8 @@ h3 { font-size: 13px; font-weight: 600; color: var(--texto-2); margin: 12px 0 6p
 .fxsvg { width: 100%; height: auto; display: block; margin-top: 4px; overflow: visible; }
 .fx-nome { font-size: 11px; fill: var(--texto); font-weight: 600; }
 .fx-val { font-size: 11px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
-.fx-nome, .fx-val { paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
+.fx-item { font-size: 11px; fill: var(--texto); font-weight: 600; }
+.fx-nome, .fx-val, .fx-item { paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
 
 /* barra inferior e botão + */
 .abas {
