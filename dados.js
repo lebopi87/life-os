@@ -1,0 +1,80 @@
+// Life OS — acesso aos dados.
+// "supabase": banco real (projeto Farol finance). "demo" (?demo na URL): dados de exemplo só na memória.
+import { ymd, somaDias, montarInicio } from './nucleo.js';
+
+// Chave pública (anon): pode ficar no código — quem protege os dados é o RLS do banco.
+const SUPABASE_URL = 'https://brdfotmskbhfomtehbsj.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJyZGZvdG1za2JoZm9tdGVoYnNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3MzA2NjYsImV4cCI6MjA5NjMwNjY2Nn0.-ffGBSMYbvck2Zx5KbuTqdPFTXrdrzQIH4F_zApIAP0';
+
+const ok = ({ data, error }) => { if (error) throw error; return data; };
+
+async function lojaSupabase() {
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
+  return {
+    demo: false,
+    async sessao() { return (await sb.auth.getSession()).data.session; },
+    async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
+    async sair() { await sb.auth.signOut(); },
+    aoSair(fn) { sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') fn(); }); },
+    async listarItens() {
+      return ok(await sb.from('lifeos_itens').select('*').neq('status', 'cancelado').order('inicio', { nullsFirst: false }).limit(5000));
+    },
+    async listarFeitos(desde) {
+      return ok(await sb.from('lifeos_feitos').select('item_id,data').gte('data', desde).limit(20000));
+    },
+    async criar(row) { return ok(await sb.from('lifeos_itens').insert(row).select().single()); },
+    async atualizar(id, patch) { return ok(await sb.from('lifeos_itens').update(patch).eq('id', id).select().single()); },
+    async excluir(id) { ok(await sb.from('lifeos_itens').delete().eq('id', id)); },
+    async marcar(id, data) { ok(await sb.from('lifeos_feitos').upsert({ item_id: id, data }, { onConflict: 'item_id,data', ignoreDuplicates: true })); },
+    async desmarcar(id, data) { ok(await sb.from('lifeos_feitos').delete().eq('item_id', id).eq('data', data)); },
+    // Rotina do compasso: SOMENTE LEITURA. Nunca escrever em agenda_estado.
+    async rotina() {
+      return ok(await sb.from('agenda_estado').select('modelos:dados->modelos, dias:dados->dias').maybeSingle());
+    },
+  };
+}
+
+function lojaDemo() {
+  const hoje = new Date();
+  const d = (n) => ymd(somaDias(hoje, n));
+  let seq = 0;
+  const novo = (o) => ({ id: `demo-${++seq}`, tipo: 'tarefa', descricao: null, fim: null, dia_inteiro: false, recorrencia: 'nenhuma',
+    status: 'pendente', prioridade: 'media', lembrete_min: null, origem_modulo: 'agenda', compartilhado: false, ...o });
+  const itens = [
+    novo({ titulo: 'Dentista', tipo: 'compromisso', inicio: montarInicio(d(0), '15:00'), lembrete_min: 30 }),
+    novo({ titulo: 'Remédio', tipo: 'tarefa', inicio: montarInicio(d(-10), '08:00'), recorrencia: 'diaria' }),
+    novo({ titulo: 'Mandar contrato', inicio: montarInicio(d(0), null), dia_inteiro: true, prioridade: 'alta' }),
+    novo({ titulo: 'Renovar seguro do carro', inicio: montarInicio(d(-2), null), dia_inteiro: true }),
+    novo({ titulo: 'Comprar pão', inicio: null }),
+    novo({ titulo: 'Ligar pro João', inicio: null, prioridade: 'alta' }),
+    novo({ titulo: 'Aniversário Ana', tipo: 'aniversario', inicio: montarInicio(d(3), null), dia_inteiro: true, recorrencia: 'anual' }),
+    novo({ titulo: 'Reunião de pais', tipo: 'compromisso', inicio: montarInicio(d(1), '19:00') }),
+    novo({ titulo: 'Pagar luz', inicio: montarInicio(d(5), null), dia_inteiro: true, recorrencia: 'mensal' }),
+    novo({ titulo: 'Jantar com a Bia', tipo: 'compromisso', inicio: montarInicio(d(9), '20:00') }),
+  ];
+  const feitos = [];
+  const espera = () => new Promise((r) => setTimeout(r, 120));
+  return {
+    demo: true,
+    async sessao() { return { user: { email: 'demonstração' } }; },
+    async entrar() {}, async sair() { location.search = ''; }, aoSair() {},
+    async listarItens() { await espera(); return itens.map((i) => ({ ...i })); },
+    async listarFeitos() { return feitos.map((f) => ({ ...f })); },
+    async criar(row) { const i = novo(row); itens.push(i); return { ...i }; },
+    async atualizar(id, patch) { const i = itens.find((x) => x.id === id); Object.assign(i, patch); return { ...i }; },
+    async excluir(id) { itens.splice(itens.findIndex((x) => x.id === id), 1); },
+    async marcar(id, data) { feitos.push({ item_id: id, data }); },
+    async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
+    async rotina() {
+      const t = ['05:30 Acordar', '06:00 Academia', '07:30 Café da manhã', '08:00 Trabalho', '12:00 Almoço', '18:30 Jantar', '22:00 Dormir'];
+      return {
+        modelos: { m: { nome: 'Dia de exemplo', dias: [0, 1, 2, 3, 4, 5, 6], del: false,
+          itens: t.map((x, k) => ({ id: `r${k}`, hora: x.slice(0, 5), titulo: x.slice(6) })) } },
+        dias: { [d(0)]: { feitos: { r0: 1, r1: 1 } } },
+      };
+    },
+  };
+}
+
+export async function criarLoja(demo) { return demo ? lojaDemo() : lojaSupabase(); }

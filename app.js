@@ -1,0 +1,514 @@
+// Life OS — Agenda (telas).
+import {
+  ymd, deYmd, somaDias, inicioSemana, hm, pad, montarInicio, ocorrencias, interpretar, dataAmigavel,
+  DIAS_CURTOS, DIAS_LONGOS, MESES, MESES_CURTOS, ROTULO_TIPO, ROTULO_REC,
+} from './nucleo.js';
+import { criarLoja } from './dados.js';
+
+const demo = new URLSearchParams(location.search).has('demo');
+const $app = document.getElementById('app');
+const st = {
+  tela: 'hoje', itens: [], feitos: new Set(), rotina: null, sessao: null,
+  refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
+};
+let loja;
+
+// ---------- utilidades ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hojeY = () => ymd(new Date());
+const chave = (id, dia) => `${id}|${dia}`;
+const guardar = (k, v) => { try { localStorage.setItem(`lifeos:${k}`, JSON.stringify(v)); } catch {} };
+const lembrar = (k, padrao) => { try { const v = localStorage.getItem(`lifeos:${k}`); return v == null ? padrao : JSON.parse(v); } catch { return padrao; } };
+
+function feito(item, dia) {
+  return item.recorrencia === 'nenhuma' ? item.status === 'feito' : st.feitos.has(chave(item.id, dia));
+}
+const PESO_PRIO = { alta: 0, media: 1, baixa: 2 };
+function ordenar(a, b) {
+  const ia = a.item, ib = b.item;
+  const ta = ia.dia_inteiro || !ia.inicio ? '' : hm(new Date(ia.inicio));
+  const tb = ib.dia_inteiro || !ib.inicio ? '' : hm(new Date(ib.inicio));
+  return (a.dia || '').localeCompare(b.dia || '') || ta.localeCompare(tb)
+    || PESO_PRIO[ia.prioridade] - PESO_PRIO[ib.prioridade] || ia.titulo.localeCompare(ib.titulo, 'pt-BR');
+}
+function doIntervalo(de, ate) {
+  const out = [];
+  for (const item of st.itens) for (const dia of ocorrencias(item, de, ate)) out.push({ item, dia });
+  return out.sort(ordenar);
+}
+const doDia = (dia) => doIntervalo(dia, dia);
+
+let toastTimer;
+function toast(msg, acao) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.innerHTML = `<span>${esc(msg)}</span>${acao ? `<button type="button">${esc(acao.rotulo)}</button>` : ''}`;
+  if (acao) el.querySelector('button').onclick = () => { el.classList.remove('vis'); acao.fn(); };
+  el.classList.add('vis');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('vis'), acao ? 4500 : 2500);
+}
+
+// ---------- pedaços de interface ----------
+function linhaItem({ item, dia }, { mostrarData = false } = {}) {
+  const f = feito(item, dia);
+  const partes = [];
+  if (mostrarData && dia) partes.push(dataAmigavel(dia));
+  if (item.inicio && !item.dia_inteiro) {
+    let h = hm(new Date(item.inicio));
+    if (item.fim) h += `–${hm(new Date(item.fim))}`;
+    partes.push(h);
+  }
+  if (ROTULO_REC[item.recorrencia]) partes.push(ROTULO_REC[item.recorrencia]);
+  if (item.lembrete_min != null) partes.push('🔔');
+  const atrasado = !f && dia && dia < hojeY() && item.recorrencia === 'nenhuma';
+  return `<li class="item t-${item.tipo}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
+    <button class="check" type="button" data-acao="alternar" data-id="${esc(item.id)}" data-dia="${dia || ''}"
+      aria-pressed="${f}" aria-label="${f ? 'Desmarcar' : 'Marcar como feito'}: ${esc(item.titulo)}"></button>
+    <button class="corpo" type="button" data-acao="editar" data-id="${esc(item.id)}">
+      <span class="titulo">${esc(item.titulo)}</span>
+      ${partes.length ? `<span class="meta">${esc(partes.join(' · '))}</span>` : ''}
+    </button>
+    ${item.prioridade === 'alta' && !f ? '<span class="prio" title="Prioridade alta"></span>' : ''}
+  </li>`;
+}
+const lista = (linhas, opts) => `<ul class="lista">${linhas.map((l) => linhaItem(l, opts)).join('')}</ul>`;
+
+function cabecalho(titulo, sobre, direita = '') {
+  return `<header class="topo"><div>${sobre ? `<p class="sobre">${esc(sobre)}</p>` : ''}<h1>${esc(titulo)}</h1></div>${direita}</header>`;
+}
+
+// ---------- telas ----------
+function rotinaHoje() {
+  const r = st.rotina;
+  if (!r || !r.modelos) return null;
+  const agora = new Date();
+  const modelo = Object.values(r.modelos).find((m) => m && !m.del && (m.dias || []).includes(agora.getDay()));
+  if (!modelo) return null;
+  const feitos = (r.dias && r.dias[ymd(agora)] && r.dias[ymd(agora)].feitos) || {};
+  const itens = [...(modelo.itens || [])].sort((a, b) => (a.hora || '').localeCompare(b.hora || ''))
+    .map((i) => ({ hora: i.hora, titulo: i.titulo, feito: !!feitos[i.id] }));
+  return { nome: modelo.nome, itens };
+}
+
+function telaHoje() {
+  const agora = new Date();
+  const h = hojeY();
+  const deHoje = doDia(h);
+  const atrasados = st.itens
+    .filter((i) => i.inicio && i.recorrencia === 'nenhuma' && i.status === 'pendente' && ymd(new Date(i.inicio)) < h)
+    .map((item) => ({ item, dia: ymd(new Date(item.inicio)) })).sort(ordenar);
+  const semData = st.itens.filter((i) => !i.inicio && i.status === 'pendente')
+    .map((item) => ({ item, dia: null })).sort(ordenar);
+  const feitosHoje = deHoje.filter((l) => feito(l.item, l.dia)).length;
+
+  let html = cabecalho(`${agora.getDate()} de ${MESES[agora.getMonth()]}`, DIAS_LONGOS[agora.getDay()] + (agora.getDay() % 6 ? '-feira' : ''),
+    `<button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button>`);
+
+  html += `<section><h2>Hoje ${deHoje.length ? `<span class="cont">${feitosHoje}/${deHoje.length}</span>` : ''}</h2>`;
+  html += deHoje.length ? lista(deHoje) : `<p class="vazio">Nada marcado para hoje. Aproveite.</p>`;
+  html += `</section>`;
+
+  if (atrasados.length || semData.length) {
+    html += `<section><h2>Pendências <span class="cont">${atrasados.length + semData.length}</span></h2>`;
+    if (atrasados.length) html += `<h3>Atrasados</h3>${lista(atrasados, { mostrarData: true })}`;
+    if (semData.length) html += `<h3>Sem data</h3>${lista(semData)}`;
+    html += `</section>`;
+  }
+
+  const rot = rotinaHoje();
+  if (rot) {
+    const n = rot.itens.filter((i) => i.feito).length;
+    html += `<details class="rotina" data-memoria="rotina-aberta"${lembrar('rotina-aberta', false) ? ' open' : ''}>
+      <summary><span>Rotina · ${esc(rot.nome)}</span><span class="cont">${n}/${rot.itens.length}</span></summary>
+      <ul class="rot">${rot.itens.map((i) => `<li class="${i.feito ? 'feito' : ''}"><span class="hora">${esc(i.hora || '')}</span><span>${esc(i.titulo)}</span></li>`).join('')}</ul>
+      <p class="nota">Lido do compasso · marque por lá</p>
+    </details>`;
+  }
+  return html;
+}
+
+function telaSemana() {
+  const ini = inicioSemana(st.refSemana);
+  const fim = somaDias(ini, 6);
+  const titulo = ini.getMonth() === fim.getMonth()
+    ? `${ini.getDate()} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`
+    : `${ini.getDate()} ${MESES_CURTOS[ini.getMonth()]} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`;
+  const linhas = doIntervalo(ymd(ini), ymd(fim));
+  let html = cabecalho(titulo, 'Semana', navPeriodo('semana'));
+  const h = hojeY();
+  for (let k = 0; k < 7; k++) {
+    const d = somaDias(ini, k), dy = ymd(d);
+    const doD = linhas.filter((l) => l.dia === dy);
+    html += `<section class="dia${dy === h ? ' e-hoje' : ''}${dy < h ? ' passado' : ''}">
+      <div class="dia-cab"><span class="dsem">${DIAS_CURTOS[d.getDay()]}</span><span class="dnum">${d.getDate()}</span>
+      <button class="mais" type="button" data-acao="novo" data-dia="${dy}" aria-label="Adicionar em ${DIAS_LONGOS[d.getDay()]} ${d.getDate()}">+</button></div>
+      ${doD.length ? lista(doD) : '<p class="vazio curto">—</p>'}
+    </section>`;
+  }
+  return html;
+}
+
+function telaMes() {
+  const ref = st.refMes;
+  const y = ref.getFullYear(), m = ref.getMonth();
+  const ini = inicioSemana(new Date(y, m, 1));
+  const linhas = doIntervalo(ymd(ini), ymd(somaDias(ini, 41)));
+  const porDia = {};
+  for (const l of linhas) (porDia[l.dia] ||= []).push(l);
+  const h = hojeY();
+  let html = cabecalho(`${MESES[m]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`, 'Mês', navPeriodo('mes'));
+  html += `<div class="grade" role="grid"><div class="gcab">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => `<span>${d[0].toUpperCase()}</span>`).join('')}</div><div class="gdias">`;
+  for (let k = 0; k < 42; k++) {
+    const d = somaDias(ini, k), dy = ymd(d);
+    if (k === 35 && d.getMonth() !== m) break; // não mostra uma 6ª linha vazia
+    const ls = porDia[dy] || [];
+    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
+    html += `<button type="button" class="gdia${d.getMonth() !== m ? ' fora' : ''}${dy === h ? ' e-hoje' : ''}${dy === st.diaSel ? ' sel' : ''}"
+      data-acao="sel-dia" data-dia="${dy}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${ls.length} itens"><span>${d.getDate()}</span><span class="pontos">${pontos}</span></button>`;
+  }
+  html += `</div></div>`;
+  const sel = deYmd(st.diaSel);
+  const doSel = porDia[st.diaSel] || doDia(st.diaSel);
+  html += `<section class="dia-sel"><div class="dia-cab"><h2>${DIAS_LONGOS[sel.getDay()].replace(/^./, (c) => c.toUpperCase())}, ${sel.getDate()} de ${MESES[sel.getMonth()]}</h2>
+    <button class="mais" type="button" data-acao="novo" data-dia="${st.diaSel}" aria-label="Adicionar neste dia">+</button></div>
+    ${doSel.length ? lista(doSel) : '<p class="vazio">Dia livre.</p>'}</section>`;
+  return html;
+}
+
+function navPeriodo(qual) {
+  return `<div class="navp"><button type="button" class="icone" data-acao="${qual}-ant" aria-label="Anterior">‹</button>
+    <button type="button" class="pilula" data-acao="${qual}-hoje">Hoje</button>
+    <button type="button" class="icone" data-acao="${qual}-prox" aria-label="Próximo">›</button></div>`;
+}
+
+// ---------- casca ----------
+function montarCasca() {
+  $app.innerHTML = `
+    <main id="tela" tabindex="-1"></main>
+    <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
+    <nav class="abas" aria-label="Telas">
+      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+    </nav>
+    ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
+}
+
+function render() {
+  const tela = document.getElementById('tela');
+  if (!tela) return;
+  if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
+  tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana() : telaMes();
+  document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === st.tela ? 'page' : 'false'));
+}
+
+async function carregar() {
+  try {
+    const [itens, feitos, rotina] = await Promise.all([
+      loja.listarItens(), loja.listarFeitos(ymd(somaDias(new Date(), -400))), loja.rotina().catch(() => null),
+    ]);
+    st.itens = itens; st.feitos = new Set(feitos.map((f) => chave(f.item_id, f.data))); st.rotina = rotina; st.carregou = true;
+  } catch (e) {
+    console.error(e);
+    toast('Não consegui carregar. Verifique a internet.');
+  }
+  render();
+}
+
+// ---------- ações ----------
+async function alternar(id, dia) {
+  const item = st.itens.find((i) => i.id === id);
+  if (!item) return;
+  const rec = item.recorrencia !== 'nenhuma';
+  const estava = feito(item, dia);
+  const k = chave(id, dia);
+  const aplicar = (marcado) => {
+    if (rec) marcado ? st.feitos.add(k) : st.feitos.delete(k);
+    else item.status = marcado ? 'feito' : 'pendente';
+  };
+  aplicar(!estava);
+  if (!estava && navigator.vibrate) navigator.vibrate(8);
+  // animação curta antes de redesenhar
+  const btn = document.querySelector(`.check[data-id="${CSS.escape(id)}"][data-dia="${dia || ''}"]`);
+  if (btn) { btn.closest('.item').classList.toggle('feito', !estava); btn.setAttribute('aria-pressed', String(!estava)); }
+  setTimeout(render, 280);
+  try {
+    if (rec) await (estava ? loja.desmarcar(id, dia) : loja.marcar(id, dia));
+    else await loja.atualizar(id, { status: item.status });
+    const sumiu = !estava && !rec && (!item.inicio || dia < hojeY());
+    if (sumiu) toast('Feito ✓', { rotulo: 'Desfazer', fn: () => alternar(id, dia) });
+  } catch (e) {
+    console.error(e);
+    aplicar(estava); render();
+    toast('Não consegui salvar. Verifique a internet.');
+  }
+}
+
+function abrirMenu() {
+  const email = st.sessao?.user?.email || '';
+  abrirFolha(`
+    <div class="alca"></div>
+    <p class="menu-email">${esc(email)}</p>
+    <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
+    <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
+    folha.addEventListener('click', async (ev) => {
+      const op = ev.target.closest('[data-menu]')?.dataset.menu;
+      if (op === 'recarregar') { fecharFolha(); await carregar(); toast('Atualizado'); }
+      if (op === 'sair') { fecharFolha(); await loja.sair(); if (!demo) telaLogin(); }
+    });
+  });
+}
+
+// ---------- folha (novo / editar) ----------
+let folhaAberta = null;
+function abrirFolha(html, montar) {
+  fecharFolha(true);
+  const veu = document.createElement('div');
+  veu.className = 'veu';
+  veu.innerHTML = `<div class="folha" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.append(veu);
+  const folha = veu.firstElementChild;
+  veu.addEventListener('click', (ev) => { if (ev.target === veu) fecharFolha(); });
+  const ajustar = () => { // mantém a folha acima do teclado
+    const vv = window.visualViewport;
+    if (vv) folha.style.marginBottom = `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`;
+  };
+  window.visualViewport?.addEventListener('resize', ajustar);
+  folhaAberta = { veu, sairTeclado: () => window.visualViewport?.removeEventListener('resize', ajustar) };
+  montar(folha);
+  requestAnimationFrame(() => veu.classList.add('vis'));
+  return folha;
+}
+function fecharFolha(imediato) {
+  if (!folhaAberta) return;
+  const { veu, sairTeclado } = folhaAberta;
+  folhaAberta = null; sairTeclado();
+  if (imediato) return veu.remove();
+  veu.classList.remove('vis');
+  setTimeout(() => veu.remove(), 200);
+}
+
+const LEMBRETES = [['', 'Sem lembrete'], ['0', 'Na hora'], ['10', '10 min antes'], ['30', '30 min antes'], ['60', '1 h antes'], ['120', '2 h antes'], ['1440', '1 dia antes']];
+const opcoes = (pares, atual) => pares.map(([v, r]) => `<option value="${v}"${String(atual ?? '') === v ? ' selected' : ''}>${r}</option>`).join('');
+const segmentado = (nome, pares, atual) => `<div class="seg" role="radiogroup">${pares.map(([v, r]) =>
+  `<label><input type="radio" name="${nome}" value="${v}"${v === atual ? ' checked' : ''}><span>${r}</span></label>`).join('')}</div>`;
+
+function abrirItem({ id = null, dia = null } = {}) {
+  const item = id ? st.itens.find((i) => i.id === id) : null;
+  const ini = item?.inicio ? new Date(item.inicio) : null;
+  const v = {
+    texto: item?.titulo || '',
+    data: ini ? ymd(ini) : '',
+    hora: ini && !item.dia_inteiro ? hm(ini) : '',
+    fim: item?.fim ? hm(new Date(item.fim)) : '',
+    tipo: item?.tipo || 'tarefa', recorrencia: item?.recorrencia || 'nenhuma', prioridade: item?.prioridade || 'media',
+    lembrete: item?.lembrete_min ?? '', descricao: item?.descricao || '',
+  };
+  const tocado = new Set(); // campos que a pessoa mexeu à mão (o texto não sobrescreve)
+
+  abrirFolha(`
+    <form class="form-item" novalidate>
+      <div class="alca"></div>
+      <input id="f-texto" class="texto" name="texto" value="${esc(v.texto)}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"
+        placeholder="${item ? 'Título' : 'O que e quando? ex.: dentista amanhã 15h'}" aria-label="O que e quando">
+      <p class="previa" id="f-previa" aria-live="polite"></p>
+      <div class="quando">
+        <input type="date" name="data" value="${v.data}" aria-label="Data">
+        <input type="time" name="hora" value="${v.hora}" aria-label="Hora">
+        <button type="button" class="pilula" data-f="sem-data">Sem data</button>
+      </div>
+      <details class="mais-opcoes"${item ? ' open' : ''}><summary>Mais opções</summary>
+        <label class="campo"><span>Tipo</span>${segmentado('tipo', [['tarefa', 'Tarefa'], ['compromisso', 'Compromisso'], ['aniversario', 'Aniversário']], v.tipo)}</label>
+        <label class="campo"><span>Prioridade</span>${segmentado('prioridade', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], v.prioridade)}</label>
+        <div class="duas">
+          <label class="campo"><span>Repetir</span><select name="recorrencia">${opcoes([['nenhuma', 'Não repete'], ['diaria', 'Todo dia'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês'], ['anual', 'Todo ano']], v.recorrencia)}</select></label>
+          <label class="campo"><span>Lembrete</span><select name="lembrete">${opcoes(LEMBRETES, v.lembrete)}</select></label>
+        </div>
+        <label class="campo campo-fim"><span>Termina às</span><input type="time" name="fim" value="${v.fim}"></label>
+        <label class="campo"><span>Notas</span><textarea name="descricao" rows="2">${esc(v.descricao)}</textarea></label>
+      </details>
+      <div class="acoes">
+        ${item ? '<button type="button" class="perigo" data-f="excluir">Excluir</button>' : '<span></span>'}
+        <button type="submit" class="primario">Salvar</button>
+      </div>
+    </form>`, (folha) => {
+    const f = folha.querySelector('form');
+    const el = (n) => f.elements[n];
+    const radio = (n) => f.querySelector(`input[name="${n}"]:checked`)?.value;
+    const setRadio = (n, val) => { const r = f.querySelector(`input[name="${n}"][value="${val}"]`); if (r) r.checked = true; };
+    const previa = folha.querySelector('#f-previa');
+
+    const atualizarPrevia = () => {
+      const tipo = radio('tipo');
+      const titulo = item ? el('texto').value.trim() : interpretar(el('texto').value).titulo;
+      const partes = [ROTULO_TIPO[tipo]];
+      partes.push(el('data').value ? dataAmigavel(el('data').value) + (el('hora').value && tipo !== 'aniversario' ? `, ${el('hora').value}` : '') : 'sem data');
+      const rec = tipo === 'aniversario' ? 'anual' : el('recorrencia').value;
+      if (ROTULO_REC[rec] && el('data').value) partes.push(ROTULO_REC[rec]);
+      if (radio('prioridade') === 'alta') partes.push('prioridade alta');
+      previa.innerHTML = titulo ? `<b>${esc(titulo)}</b> <span>${esc(partes.join(' · '))}</span>` : '<span>Escreva naturalmente: “pagar luz dia 10 todo mês”</span>';
+      folha.querySelector('.campo-fim').hidden = !(el('hora').value && tipo !== 'aniversario');
+      el('hora').disabled = tipo === 'aniversario';
+    };
+
+    const aoDigitar = () => {
+      if (item) return atualizarPrevia();
+      const r = interpretar(el('texto').value);
+      if (!tocado.has('data')) el('data').value = r.data || dia || '';
+      if (!tocado.has('hora')) el('hora').value = r.hora || '';
+      if (!tocado.has('tipo')) setRadio('tipo', r.tipo);
+      if (!tocado.has('recorrencia')) el('recorrencia').value = r.recorrencia;
+      if (!tocado.has('prioridade')) setRadio('prioridade', r.prioridade);
+      if (!tocado.has('lembrete')) el('lembrete').value = r.hora ? '30' : '';
+      atualizarPrevia();
+    };
+
+    el('texto').addEventListener('input', aoDigitar);
+    f.addEventListener('change', (ev) => {
+      const n = ev.target.name;
+      if (n && n !== 'texto') tocado.add(n);
+      if (n === 'hora' && ev.target.value && !tocado.has('tipo') && radio('tipo') === 'tarefa') setRadio('tipo', 'compromisso');
+      atualizarPrevia();
+    });
+    f.addEventListener('click', async (ev) => {
+      const op = ev.target.closest('[data-f]')?.dataset.f;
+      if (op === 'sem-data') { el('data').value = ''; el('hora').value = ''; tocado.add('data'); tocado.add('hora'); atualizarPrevia(); }
+      if (op === 'excluir') {
+        const msg = item.recorrencia !== 'nenhuma' ? `Excluir “${item.titulo}” e todas as repetições?` : `Excluir “${item.titulo}”?`;
+        if (!confirm(msg)) return;
+        try {
+          await loja.excluir(item.id);
+          st.itens = st.itens.filter((i) => i.id !== item.id);
+          fecharFolha(); render(); toast('Excluído');
+        } catch (e) { console.error(e); toast('Não consegui excluir. Verifique a internet.'); }
+      }
+    });
+
+    let salvando = false;
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (salvando) return;
+      const tipo = radio('tipo');
+      const titulo = (item ? el('texto').value : (interpretar(el('texto').value).titulo || el('texto').value)).trim();
+      let data = el('data').value || null;
+      const hora = tipo === 'aniversario' ? null : (el('hora').value || null);
+      let recorrencia = tipo === 'aniversario' ? 'anual' : el('recorrencia').value;
+      if (!titulo) { el('texto').focus(); return toast('Escreva o que é.'); }
+      if (tipo === 'aniversario' && !data) { folha.querySelector('.mais-opcoes').open = true; el('data').focus(); return toast('Escolha a data do aniversário.'); }
+      if (!data && recorrencia !== 'nenhuma') data = hojeY();
+      if (!data && hora) data = hojeY();
+      const fimH = hora && el('fim').value && el('fim').value > hora ? el('fim').value : null;
+      const row = {
+        titulo, tipo,
+        descricao: el('descricao').value.trim() || null,
+        inicio: montarInicio(data, hora),
+        fim: fimH ? montarInicio(data, fimH) : null,
+        dia_inteiro: !!data && !hora,
+        recorrencia: data ? recorrencia : 'nenhuma',
+        prioridade: radio('prioridade'),
+        lembrete_min: el('lembrete').value === '' ? null : Number(el('lembrete').value),
+      };
+      salvando = true;
+      try {
+        if (item) Object.assign(item, await loja.atualizar(item.id, row));
+        else st.itens.push(await loja.criar(row));
+        fecharFolha(); render();
+        toast(item ? 'Atualizado' : (data ? `Salvo para ${dataAmigavel(data)}` : 'Salvo nas pendências'));
+      } catch (e) {
+        console.error(e); salvando = false;
+        toast('Não consegui salvar. Verifique a internet.');
+      }
+    });
+
+    aoDigitar();
+    el('texto').focus();
+    if (item) el('texto').select();
+  });
+}
+
+// ---------- eventos globais ----------
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-acao]');
+  if (!b || !$app.contains(b)) return;
+  const { acao, id, dia, aba } = b.dataset;
+  const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
+  switch (acao) {
+    case 'aba': st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0); break;
+    case 'novo': abrirItem({ dia: dia || (st.tela === 'mes' ? st.diaSel : null) }); break;
+    case 'editar': abrirItem({ id }); break;
+    case 'alternar': alternar(id, dia || null); break;
+    case 'menu': abrirMenu(); break;
+    case 'sel-dia': {
+      st.diaSel = dia;
+      const d = deYmd(dia);
+      if (d.getMonth() !== st.refMes.getMonth()) st.refMes = new Date(d.getFullYear(), d.getMonth(), 1);
+      render(); break;
+    }
+    case 'semana-ant': st.refSemana = somaDias(st.refSemana, -7); render(); break;
+    case 'semana-prox': st.refSemana = somaDias(st.refSemana, 7); render(); break;
+    case 'semana-hoje': st.refSemana = new Date(); render(); break;
+    case 'mes-ant': mudarMes(-1); render(); break;
+    case 'mes-prox': mudarMes(1); render(); break;
+    case 'mes-hoje': st.refMes = new Date(); st.diaSel = hojeY(); render(); break;
+  }
+});
+document.addEventListener('toggle', (ev) => {
+  const k = ev.target.dataset?.memoria;
+  if (k) guardar(k, ev.target.open);
+}, true);
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharFolha(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.carregou) carregar(); });
+
+// ---------- login ----------
+function telaLogin() {
+  st.carregou = false;
+  $app.innerHTML = `
+    <main class="login">
+      <div class="marca"><img src="icones/icone.svg" alt="" width="56" height="56"><h1>Life OS</h1></div>
+      <form id="form-login">
+        <input type="email" name="email" autocomplete="username" placeholder="E-mail" required aria-label="E-mail">
+        <input type="password" name="senha" autocomplete="current-password" placeholder="Senha" required aria-label="Senha">
+        <button class="primario" type="submit">Entrar</button>
+        <p class="erro" role="alert"></p>
+      </form>
+      <p class="dica">Mesma conta dos seus outros apps no Supabase.</p>
+    </main>`;
+  const f = document.getElementById('form-login');
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = f.querySelector('button');
+    btn.disabled = true; f.querySelector('.erro').textContent = '';
+    try {
+      await loja.entrar(f.email.value.trim(), f.senha.value);
+      await iniciarApp();
+    } catch (e) {
+      f.querySelector('.erro').textContent = /invalid/i.test(e.message || '') ? 'E-mail ou senha incorretos.' : 'Não consegui entrar. Verifique a internet.';
+      btn.disabled = false;
+    }
+  });
+}
+
+async function iniciarApp() {
+  st.sessao = await loja.sessao();
+  st.tela = lembrar('tela', 'hoje');
+  montarCasca(); render();
+  await carregar();
+}
+
+async function iniciar() {
+  try {
+    loja = await criarLoja(demo);
+  } catch (e) {
+    console.error(e);
+    $app.innerHTML = '<p class="carregando">Sem conexão. Abra de novo quando tiver internet.</p>';
+    return;
+  }
+  loja.aoSair(() => telaLogin());
+  if (!(await loja.sessao())) return telaLogin();
+  await iniciarApp();
+}
+
+iniciar();
+
+if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
