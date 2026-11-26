@@ -142,6 +142,7 @@ async function retornoOAuth(url: URL) {
   if (!uid || !code) return voltarAoApp('erro');
   try {
     const t = await token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+    if (!String(t.scope ?? '').includes('calendar.app.created')) return voltarAoApp('sem-permissao');
     if (!t.refresh_token) return voltarAoApp('erro');
     let email: string | null = null;
     try { email = JSON.parse(atob(t.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email ?? null; } catch { /* sem e-mail */ }

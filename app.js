@@ -241,6 +241,7 @@ async function verificarGoogle() {
   if (res === 'ok') toast('Google Agenda conectado ✓');
   if (res === 'erro') toast('Não consegui conectar o Google Agenda.');
   if (res === 'cancelado') toast('Conexão com o Google cancelada.');
+  if (res === 'sem-permissao') toast('Faltou marcar a permissão do calendário. Conecte de novo e marque a caixinha.');
   agendarSync(res === 'ok' ? 0 : 1500);
 }
 
