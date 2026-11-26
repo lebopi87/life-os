@@ -222,21 +222,33 @@ async function carregar() {
 }
 
 // ---------- Finanças (Ritmo, somente leitura) ----------
-let ritmoPedido = 0;
-async function carregarRitmo() {
-  const n = ++ritmoPedido; // se chegar uma resposta antiga depois de uma nova, ela é ignorada
-  st.fin.carregando = true; render();
-  try {
-    const dados = await loja.ritmo({ mes: st.fin.mes });
-    if (n !== ritmoPedido) return;
-    st.fin.dados = dados; st.fin.erro = null; st.fin.semAcesso = false;
-  } catch (e) {
-    if (n !== ritmoPedido) return;
-    console.warn('Ritmo', e);
-    if (e.status === 403) st.fin.semAcesso = true;
-    else st.fin.erro = e.message || 'Não consegui falar com o Ritmo.';
-  }
-  st.fin.carregando = false; render();
+// Uma busca no Ritmo leva ~10-20 s (o Apps Script relê a planilha). Por isso:
+// - se já há uma busca do mesmo mês em andamento, não começa outra (o ↻ só espera a atual);
+// - ao voltar para o app, só busca de novo se os dados tiverem mais de 2 minutos.
+let ritmoEmAndamento = null; // { mes, promessa }
+let ritmoBuscadoEm = 0;
+function carregarRitmo({ seVelho = false } = {}) {
+  const mes = st.fin.mes;
+  if (ritmoEmAndamento && ritmoEmAndamento.mes === mes) return ritmoEmAndamento.promessa;
+  if (seVelho && Date.now() - ritmoBuscadoEm < 2 * 60_000) return Promise.resolve();
+  const pedido = { mes };
+  pedido.promessa = (async () => {
+    st.fin.carregando = true; render();
+    try {
+      const dados = await loja.ritmo({ mes });
+      if (ritmoEmAndamento !== pedido) return; // o usuário trocou de mês no meio: vale a busca nova
+      st.fin.dados = dados; st.fin.erro = null; st.fin.semAcesso = false; ritmoBuscadoEm = Date.now();
+    } catch (e) {
+      if (ritmoEmAndamento !== pedido) return;
+      console.warn('Ritmo', e);
+      if (e.status === 403) st.fin.semAcesso = true;
+      else st.fin.erro = e.message || 'Não consegui falar com o Ritmo.';
+    }
+    ritmoEmAndamento = null;
+    st.fin.carregando = false; render();
+  })();
+  ritmoEmAndamento = pedido;
+  return pedido.promessa;
 }
 
 // ---------- Google Agenda (mão única: Life OS → Google) ----------
@@ -540,7 +552,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); }
 });
 
 // ---------- login ----------
