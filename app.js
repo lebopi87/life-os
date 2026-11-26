@@ -10,6 +10,7 @@ const $app = document.getElementById('app');
 const st = {
   tela: 'hoje', itens: [], feitos: new Set(), rotina: null, sessao: null,
   refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
+  google: { conectado: false, email: null },
 };
 let loja;
 
@@ -214,6 +215,35 @@ async function carregar() {
   render();
 }
 
+// ---------- Google Agenda (mão única: Life OS → Google) ----------
+let syncTimer;
+function agendarSync(ms = 1500) {
+  if (!st.google.conectado) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sincronizarGoogle, ms);
+}
+async function sincronizarGoogle() {
+  try {
+    for (let k = 0; k < 5; k++) { // a função envia em lotes
+      const r = await loja.google('sincronizar');
+      if (!r?.conectado) { st.google = { conectado: false, email: null }; return false; }
+      if (!r.restantes) return true;
+    }
+    return true;
+  } catch (e) { console.warn('Google Agenda', e); return false; }
+}
+async function verificarGoogle() {
+  if (loja.demo) return;
+  const p = new URLSearchParams(location.search);
+  const res = p.get('google');
+  if (res) { p.delete('google'); history.replaceState(null, '', location.pathname + (p.size ? `?${p}` : '')); }
+  try { st.google = await loja.google('status'); } catch { st.google = { conectado: false, email: null }; }
+  if (res === 'ok') toast('Google Agenda conectado ✓');
+  if (res === 'erro') toast('Não consegui conectar o Google Agenda.');
+  if (res === 'cancelado') toast('Conexão com o Google cancelada.');
+  agendarSync(res === 'ok' ? 0 : 1500);
+}
+
 // ---------- ações ----------
 async function alternar(id, dia) {
   const item = st.itens.find((i) => i.id === id);
@@ -233,7 +263,7 @@ async function alternar(id, dia) {
   setTimeout(render, 280);
   try {
     if (rec) await (estava ? loja.desmarcar(id, dia) : loja.marcar(id, dia));
-    else await loja.atualizar(id, { status: item.status });
+    else { await loja.atualizar(id, { status: item.status }); agendarSync(); }
     const sumiu = !estava && !rec && (!item.inicio || dia < hojeY());
     if (sumiu) toast('Feito ✓', { rotulo: 'Desfazer', fn: () => alternar(id, dia) });
   } catch (e) {
@@ -245,14 +275,32 @@ async function alternar(id, dia) {
 
 function abrirMenu() {
   const email = st.sessao?.user?.email || '';
+  const g = st.google;
+  const blocoGoogle = loja.demo ? '' : g.conectado
+    ? `<p class="menu-sub">Google Agenda conectado${g.email ? ` · ${esc(g.email)}` : ''}</p>
+       <button type="button" class="linha-menu" data-menu="g-sync">Enviar para o Google Agenda agora</button>
+       <button type="button" class="linha-menu" data-menu="g-sair">Desconectar Google Agenda</button>`
+    : `<button type="button" class="linha-menu" data-menu="g-conectar">Conectar Google Agenda</button>`;
   abrirFolha(`
     <div class="alca"></div>
     <p class="menu-email">${esc(email)}</p>
+    ${blocoGoogle}
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
     folha.addEventListener('click', async (ev) => {
       const op = ev.target.closest('[data-menu]')?.dataset.menu;
-      if (op === 'recarregar') { fecharFolha(); await carregar(); toast('Atualizado'); }
+      if (op === 'g-conectar') {
+        try { const r = await loja.google('link'); if (!r?.url) throw new Error('sem url'); location.href = r.url; }
+        catch (e) { console.error(e); toast('Não consegui abrir o Google. A configuração no Google Cloud já foi feita?'); }
+      }
+      if (op === 'g-sync') { fecharFolha(); toast((await sincronizarGoogle()) ? 'Google Agenda atualizado' : 'Não consegui falar com o Google Agenda.'); }
+      if (op === 'g-sair') {
+        if (!confirm('Desconectar o Google Agenda? O calendário “Life OS” continua lá, só para de receber novidades.')) return;
+        fecharFolha();
+        try { st.google = await loja.google('desconectar'); toast('Google Agenda desconectado'); }
+        catch { toast('Não consegui desconectar. Tente de novo.'); }
+      }
+      if (op === 'recarregar') { fecharFolha(); await carregar(); agendarSync(0); toast('Atualizado'); }
       if (op === 'sair') { fecharFolha(); await loja.sair(); if (!demo) telaLogin(); }
     });
   });
@@ -378,7 +426,7 @@ function abrirItem({ id = null, dia = null } = {}) {
         try {
           await loja.excluir(item.id);
           st.itens = st.itens.filter((i) => i.id !== item.id);
-          fecharFolha(); render(); toast('Excluído');
+          fecharFolha(); render(); toast('Excluído'); agendarSync();
         } catch (e) { console.error(e); toast('Não consegui excluir. Verifique a internet.'); }
       }
     });
@@ -411,7 +459,7 @@ function abrirItem({ id = null, dia = null } = {}) {
       try {
         if (item) Object.assign(item, await loja.atualizar(item.id, row));
         else st.itens.push(await loja.criar(row));
-        fecharFolha(); render();
+        fecharFolha(); render(); agendarSync();
         toast(item ? 'Atualizado' : (data ? `Salvo para ${dataAmigavel(data)}` : 'Salvo nas pendências'));
       } catch (e) {
         console.error(e); salvando = false;
@@ -456,7 +504,9 @@ document.addEventListener('toggle', (ev) => {
   if (k) guardar(k, ev.target.open);
 }, true);
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharFolha(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.carregou) carregar(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); }
+});
 
 // ---------- login ----------
 function telaLogin() {
@@ -492,6 +542,7 @@ async function iniciarApp() {
   st.tela = lembrar('tela', 'hoje');
   montarCasca(); render();
   await carregar();
+  verificarGoogle();
 }
 
 async function iniciar() {

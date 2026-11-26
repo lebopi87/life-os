@@ -25,7 +25,14 @@ async function lojaSupabase() {
     },
     async criar(row) { return ok(await sb.from('lifeos_itens').insert(row).select().single()); },
     async atualizar(id, patch) { return ok(await sb.from('lifeos_itens').update(patch).eq('id', id).select().single()); },
-    async excluir(id) { ok(await sb.from('lifeos_itens').delete().eq('id', id)); },
+    // "Excluir" marca como cancelado: assim a sincronia consegue apagar o evento no Google Agenda.
+    async excluir(id) { ok(await sb.from('lifeos_itens').update({ status: 'cancelado' }).eq('id', id)); },
+    // Google Agenda (Edge Function lifeos-gcal): 'status' | 'link' | 'sincronizar' | 'desconectar'
+    async google(acao) {
+      const { data, error } = await sb.functions.invoke('lifeos-gcal', { body: { acao } });
+      if (error) throw error;
+      return data;
+    },
     async marcar(id, data) { ok(await sb.from('lifeos_feitos').upsert({ item_id: id, data }, { onConflict: 'item_id,data', ignoreDuplicates: true })); },
     async desmarcar(id, data) { ok(await sb.from('lifeos_feitos').delete().eq('item_id', id).eq('data', data)); },
     // Rotina do compasso: SOMENTE LEITURA. Nunca escrever em agenda_estado.
@@ -64,6 +71,7 @@ function lojaDemo() {
     async criar(row) { const i = novo(row); itens.push(i); return { ...i }; },
     async atualizar(id, patch) { const i = itens.find((x) => x.id === id); Object.assign(i, patch); return { ...i }; },
     async excluir(id) { itens.splice(itens.findIndex((x) => x.id === id), 1); },
+    async google() { return { conectado: false }; },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
     async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
     async rotina() {
