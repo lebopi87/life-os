@@ -27,6 +27,16 @@ async function lojaSupabase() {
     async atualizar(id, patch) { return ok(await sb.from('lifeos_itens').update(patch).eq('id', id).select().single()); },
     // "Excluir" marca como cancelado: assim a sincronia consegue apagar o evento no Google Agenda.
     async excluir(id) { ok(await sb.from('lifeos_itens').update({ status: 'cancelado' }).eq('id', id)); },
+    // Ritmo (Edge Function lifeos-ritmo): números já calculados pelo Ritmo, buscados na hora. Só leitura.
+    async ritmo(params) {
+      const { data, error } = await sb.functions.invoke('lifeos-ritmo', { body: params || {} });
+      if (error) {
+        let msg = 'Não consegui falar com o Ritmo.', status;
+        try { status = error.context?.status; const j = await error.context.json(); if (j?.erro) msg = j.erro; } catch { /* sem corpo */ }
+        const e = new Error(msg); e.status = status; throw e;
+      }
+      return data;
+    },
     // Google Agenda (Edge Function lifeos-gcal): 'status' | 'link' | 'sincronizar' | 'desconectar'
     async google(acao) {
       const { data, error } = await sb.functions.invoke('lifeos-gcal', { body: { acao } });
@@ -72,6 +82,7 @@ function lojaDemo() {
     async atualizar(id, patch) { const i = itens.find((x) => x.id === id); Object.assign(i, patch); return { ...i }; },
     async excluir(id) { itens.splice(itens.findIndex((x) => x.id === id), 1); },
     async google() { return { conectado: false }; },
+    async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
     async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
     async rotina() {
@@ -81,6 +92,33 @@ function lojaDemo() {
           itens: t.map((x, k) => ({ id: `r${k}`, hora: x.slice(0, 5), titulo: x.slice(6) })) } },
         dias: { [d(0)]: { feitos: { r0: 1, r1: 1 } } },
       };
+    },
+  };
+}
+
+/** Números inventados, no mesmo formato que a Ritmo API devolve (só para o modo demonstração). */
+function ritmoDemo(mes) {
+  const cats = [['🛒', 'Mercado', 1500, 1180], ['🍽️', 'Alimentação', 900, 610], ['🎉', 'Lazer', 600, 520], ['🚌', 'Transporte', 400, 210], ['💈', 'Cuidados pessoais', 250, 90]];
+  const frac = 26 / 30;
+  const categorias = cats.map(([icone, nome, meta, gasto]) => ({
+    nome, icone, meta, gasto, deveria: meta * frac, ritmo: gasto / (meta * frac), saldoSemana: meta / 30 * 7 - gasto * 0.2, saldoMes: meta - gasto,
+  }));
+  const gasto = categorias.reduce((s, c) => s + c.gasto, 0), meta = categorias.reduce((s, c) => s + c.meta, 0), deveria = meta * frac;
+  const pessoas = [{ nome: 'Leandro', valor: 9000 }, { nome: 'Daniele', valor: 6500 }];
+  const fixos = [{ nome: 'Aluguel', valor: 3800 }, { nome: 'Condomínio', valor: 900 }, { nome: 'Escola', valor: 1800 }, { nome: 'Plano de saúde', valor: 1300 }, { nome: 'Parcelas do cartão', valor: 640, cartao: true }];
+  const economia = [{ nome: 'Economia (meta)', valor: 2500 }];
+  const variaveis = cats.map(([, nome, valor]) => ({ nome, valor }));
+  const soma = (a) => a.reduce((s, x) => s + x.valor, 0);
+  const R = soma(pessoas), F = soma(fixos), V = soma(variaveis), E = soma(economia), SL = R - F - V - E;
+  const chave = mes || '2026-11';
+  return {
+    versao: 1, geradoEm: new Date().toISOString(),
+    mes: { data: '2026-11-26', nome: 'Novembro 2026', existe: true, gasto, meta, deveria, situacao: gasto - deveria > 0 ? 'acima' : 'abaixo', diferenca: Math.abs(gasto - deveria), categorias },
+    fluxo: {
+      chave, nome: { '2026-10': 'Outubro 2026', '2026-11': 'Novembro 2026', '2026-12': 'Dezembro 2026' }[chave] || chave, atual: chave === '2026-11',
+      meses: [{ chave: '2026-10', rotulo: 'out/26' }, { chave: '2026-11', rotulo: 'nov/26', atual: true }, { chave: '2026-12', rotulo: 'dez/26' }],
+      pessoas, fixos, economia, variaveis,
+      totais: { renda: R, fixos: F, variaveis: V, economia: E, saldoLivre: SL, despesas: F + V, sobra: E + SL },
     },
   };
 }

@@ -159,6 +159,60 @@ h3 { font-size: 13px; font-weight: 600; color: var(--texto-2); margin: 12px 0 6p
 .p.feito { opacity: .35; }
 .dia-sel { margin-top: 18px; }
 
+/* finanças (Ritmo) */
+.neg { color: var(--perigo); }
+.pos { color: var(--tarefa); }
+.fcard {
+  display: block; width: 100%; text-align: left; border: 1px solid var(--linha); background: var(--superficie);
+  border-radius: var(--raio); padding: 14px 16px; color: var(--texto);
+}
+.fcard:active { background: var(--superficie-2); }
+.fcard-topo { display: flex; justify-content: space-between; font-size: 13px; color: var(--texto-2); margin-bottom: 6px; }
+.fcard-topo span:first-child::first-letter { text-transform: uppercase; }
+.fseta { color: var(--primaria); font-weight: 550; }
+.fcard-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.fval b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.fval span, .fmuted { color: var(--texto-2); font-weight: 400; font-size: 14px; }
+.fpill { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--tarefa) 16%, transparent); }
+.fpill.neg { background: color-mix(in srgb, var(--perigo) 14%, transparent); }
+.fbar { position: relative; height: 8px; border-radius: 999px; background: var(--superficie-2); overflow: visible; }
+.fbar i { display: block; height: 100%; border-radius: 999px; background: var(--primaria); }
+.fbar i.over { background: var(--perigo); }
+.fbar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--texto); border-radius: 1px; }
+.fsub { color: var(--texto-2); font-size: 13px; margin: 8px 0 0; }
+.ferro { color: var(--perigo); background: color-mix(in srgb, var(--perigo) 10%, transparent); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0 0; }
+.fseg { margin: 6px 0 4px; }
+.fseg button { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 8px; font-size: 14px; }
+.fseg button[aria-selected="true"] { background: var(--superficie); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
+.girando { animation: girar 1s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.nota-fin { color: var(--texto-2); font-size: 12px; text-align: center; margin: 18px 0 0; }
+.fbox { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; margin-top: 14px; }
+.fbox h2 { margin-bottom: 10px; }
+.fbox h2::first-letter { text-transform: uppercase; }
+.fkpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.fkpis.tres { grid-template-columns: repeat(3, 1fr); }
+.fkpis small { display: block; color: var(--texto-2); font-size: 12px; }
+.fkpis b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.flinha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linha); font-size: 15px; }
+.fbox .fbar + .flinha { margin-top: 10px; }
+.flinha b { font-variant-numeric: tabular-nums; }
+.fcat { padding: 10px 0; border-top: 1px solid var(--linha); }
+.fcat-topo { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 15px; }
+.fcat-topo b { font-variant-numeric: tabular-nums; }
+.fcat-sub { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--texto-2); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.fcat-sub .neg { color: var(--perigo); } .fcat-sub .pos { color: var(--tarefa); }
+.fnav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.fnav h2 { margin: 0; }
+.fnav > div { display: flex; align-items: center; gap: 2px; }
+.fnav select { border: 1px solid var(--linha); background: var(--superficie); border-radius: 10px; padding: 6px 8px; font-size: 14px; color: var(--texto); }
+.fnav .icone:disabled { opacity: .3; }
+.fdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 2px; }
+.fxsvg { width: 100%; height: auto; display: block; margin-top: 4px; overflow: visible; }
+.fx-nome { font-size: 11px; fill: var(--texto); font-weight: 600; }
+.fx-val { font-size: 11px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
+.fx-nome, .fx-val { paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
+
 /* barra inferior e botão + */
 .abas {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;

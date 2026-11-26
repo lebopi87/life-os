@@ -4,6 +4,7 @@ import {
   DIAS_CURTOS, DIAS_LONGOS, MESES, MESES_CURTOS, ROTULO_TIPO, ROTULO_REC,
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
+import { cardHoje, telaFinancas } from './financas.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
@@ -11,6 +12,8 @@ const st = {
   tela: 'hoje', itens: [], feitos: new Set(), rotina: null, sessao: null,
   refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
   google: { conectado: false, email: null },
+  // Finanças (Ritmo): só em memória, buscado na hora ao abrir/atualizar
+  fin: { dados: null, carregando: false, erro: null, semAcesso: false, sub: 'mes', mes: null },
 };
 let loja;
 
@@ -110,6 +113,8 @@ function telaHoje() {
   html += deHoje.length ? lista(deHoje) : `<p class="vazio">Nada marcado para hoje. Aproveite.</p>`;
   html += `</section>`;
 
+  html += cardHoje(st.fin);
+
   if (atrasados.length || semData.length) {
     html += `<section><h2>Pendências <span class="cont">${atrasados.length + semData.length}</span></h2>`;
     if (atrasados.length) html += `<h3>Atrasados</h3>${lista(atrasados, { mostrarData: true })}`;
@@ -189,7 +194,7 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['financas', 'Finanças']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
     </nav>
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
 }
@@ -198,7 +203,8 @@ function render() {
   const tela = document.getElementById('tela');
   if (!tela) return;
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
-  tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana() : telaMes();
+  tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
+    : st.tela === 'financas' ? telaFinancas(st.fin) : telaMes();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === st.tela ? 'page' : 'false'));
 }
 
@@ -213,6 +219,24 @@ async function carregar() {
     toast('Não consegui carregar. Verifique a internet.');
   }
   render();
+}
+
+// ---------- Finanças (Ritmo, somente leitura) ----------
+let ritmoPedido = 0;
+async function carregarRitmo() {
+  const n = ++ritmoPedido; // se chegar uma resposta antiga depois de uma nova, ela é ignorada
+  st.fin.carregando = true; render();
+  try {
+    const dados = await loja.ritmo({ mes: st.fin.mes });
+    if (n !== ritmoPedido) return;
+    st.fin.dados = dados; st.fin.erro = null; st.fin.semAcesso = false;
+  } catch (e) {
+    if (n !== ritmoPedido) return;
+    console.warn('Ritmo', e);
+    if (e.status === 403) st.fin.semAcesso = true;
+    else st.fin.erro = e.message || 'Não consegui falar com o Ritmo.';
+  }
+  st.fin.carregando = false; render();
 }
 
 // ---------- Google Agenda (mão única: Life OS → Google) ----------
@@ -481,7 +505,14 @@ document.addEventListener('click', (ev) => {
   const { acao, id, dia, aba } = b.dataset;
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
-    case 'aba': st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0); break;
+    case 'aba':
+      st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0);
+      if (aba === 'financas') carregarRitmo();
+      break;
+    case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
+    case 'fin-sub': st.fin.sub = b.dataset.sub; render(); break;
+    case 'fin-atualizar': carregarRitmo(); break;
+    case 'fin-mes': if (b.dataset.mes) { st.fin.mes = b.dataset.mes; carregarRitmo(); } break;
     case 'novo': abrirItem({ dia: dia || (st.tela === 'mes' ? st.diaSel : null) }); break;
     case 'editar': abrirItem({ id }); break;
     case 'alternar': alternar(id, dia || null); break;
@@ -505,8 +536,11 @@ document.addEventListener('toggle', (ev) => {
   if (k) guardar(k, ev.target.open);
 }, true);
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharFolha(); });
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo(); }
 });
 
 // ---------- login ----------
@@ -544,6 +578,7 @@ async function iniciarApp() {
   montarCasca(); render();
   await carregar();
   verificarGoogle();
+  carregarRitmo();
 }
 
 async function iniciar() {
