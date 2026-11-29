@@ -87,7 +87,8 @@ export function telaSaude() {
   else if (S.sub === 'exames') corpo = telaExames();
   else corpo = S.indSel ? telaIndicador(S.indSel) : telaIndicadores();
   return `<header class="topo"><div><p class="sobre">Prontuário${m ? ` de ${esc(m.apelido || m.nome)}` : ''}</p><h1>Saúde</h1></div>
-      ${S.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>' : ''}</header>
+      ${S.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>'
+        : m ? '<button class="icone" type="button" data-acao="sd-menu" aria-label="Dossiê, exportar e excluir">⋯</button>' : ''}</header>
     ${pessoas}${seg}${corpo}
     <input type="file" id="sd-foto" accept="image/*" capture="environment" hidden>
     <input type="file" id="sd-arq" accept="application/pdf,image/*" multiple hidden>`;
@@ -501,6 +502,162 @@ export function acaoSaude(acao, b) {
     case 'sd-exame': abrirExame(b.dataset.id); break;
     case 'sd-ind': S.indSel = b.dataset.nome; C.render(); window.scrollTo(0, 0); break;
     case 'sd-ind-voltar': S.indSel = null; C.render(); break;
+    case 'sd-menu': abrirMenuSaude(); break;
+  }
+}
+
+// ---------- Dossiê, exportar e excluir ----------
+function abrirMenuSaude() {
+  const m = membroAtual();
+  C.abrirFolha(`<div class="alca"></div><p class="menu-email">Prontuário de ${esc(m.apelido || m.nome)}</p>
+    <button type="button" class="linha-menu" data-m="dossie">📄 Dossiê em PDF</button>
+    <button type="button" class="linha-menu" data-m="exportar">⬇️ Exportar tudo (arquivos + dados)</button>
+    <button type="button" class="linha-menu perigo" data-m="excluir">Excluir o prontuário inteiro</button>`, (folha) => {
+    folha.addEventListener('click', (ev) => {
+      const op = ev.target.closest('[data-m]')?.dataset.m;
+      if (op === 'dossie') abrirDossie();
+      if (op === 'exportar') { C.fecharFolha(); exportar(); }
+      if (op === 'excluir') excluirProntuario();
+    });
+  });
+}
+
+function abrirDossie() {
+  const nomes = [...series().keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const hoje = new Date();
+  const ate = hoje.toISOString().slice(0, 10);
+  const de = new Date(hoje.getFullYear() - 2, hoje.getMonth(), hoje.getDate()).toISOString().slice(0, 10);
+  const SECOES = [['ficha', 'Ficha (tipo sanguíneo, condições, cirurgias, observações)'], ['alergias', 'Alergias'], ['medicamentos', 'Medicamentos em uso'],
+    ['exames', 'Exames do período'], ['historico', 'Histórico familiar'], ['indicadores', 'Evolução dos indicadores escolhidos']];
+  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">Dossiê em PDF</h2>
+    <div class="sd-checks">${SECOES.map(([k, r]) => `<label><input type="checkbox" name="sec" value="${k}" checked> ${r}</label>`).join('')}</div>
+    <div class="duas" style="margin-top:10px"><label class="campo"><span>De</span><input type="date" name="de" value="${de}"></label>
+      <label class="campo"><span>Até</span><input type="date" name="ate" value="${ate}"></label></div>
+    ${nomes.length ? `<h3>Indicadores no dossiê</h3><div class="sd-checks sd-checks-ind">${nomes.map((n) =>
+      `<label><input type="checkbox" name="ind" value="${esc(n)}" checked> ${esc(n)}</label>`).join('')}</div>` : ''}
+    <p class="fsub">Na próxima tela, escolha "Salvar como PDF" como destino da impressão.</p>
+    <div class="acoes"><span></span><button type="submit" class="primario">Gerar dossiê</button></div></form>`, (folha) => {
+    const f = folha.querySelector('form');
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const secs = new Set([...f.querySelectorAll('input[name="sec"]:checked')].map((i) => i.value));
+      const inds = [...f.querySelectorAll('input[name="ind"]:checked')].map((i) => i.value);
+      if (!secs.size) return C.toast('Escolha ao menos uma seção.');
+      C.fecharFolha(true);
+      imprimirDossie(secs, f.de.value || '0000-01-01', f.ate.value || '9999-12-31', inds);
+    });
+  });
+}
+
+function imprimirDossie(secs, de, ate, nomesInd) {
+  const m = membroAtual(), f = S.ficha || {};
+  const noPeriodo = (d) => d && d >= de && d <= ate;
+  const lista = (cat) => S.itens.filter((i) => i.categoria === cat);
+  const ul = (itens, vazio) => (itens.length ? `<ul>${itens.map((i) => `<li><b>${esc(i.nome)}</b>${metaItem(i) ? ` — ${esc(metaItem(i))}` : ''}</li>`).join('')}</ul>` : `<p class="dz-vazio">${vazio}</p>`);
+  const agora = new Date();
+  const geradoEm = `${String(agora.getDate()).padStart(2, '0')}/${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
+  let h = `<header class="dz-cab"><div><p class="dz-marca">Life OS · Dossiê de saúde</p><h1>${esc(m.nome)}</h1>
+    <p>Período: ${dataBR(de)} a ${dataBR(ate)}${f.tipo_sanguineo && secs.has('ficha') ? ` · Tipo sanguíneo: <b>${esc(f.tipo_sanguineo)}</b>` : ''}</p></div></header>`;
+  if (secs.has('alergias')) h += `<section><h2>Alergias</h2>${ul(lista('alergia'), 'Nenhuma alergia registrada.')}</section>`;
+  if (secs.has('medicamentos')) h += `<section><h2>Medicamentos em uso</h2>${ul(lista('medicamento'), 'Nenhum medicamento registrado.')}</section>`;
+  if (secs.has('ficha')) {
+    h += `<section><h2>Doenças e condições</h2>${ul(lista('condicao'), 'Nada registrado.')}</section>`;
+    h += `<section><h2>Cirurgias e internações</h2>${ul(lista('cirurgia'), 'Nada registrado.')}</section>`;
+    if (f.observacoes) h += `<section><h2>Observações</h2><p class="dz-pre">${esc(f.observacoes)}</p></section>`;
+  }
+  if (secs.has('historico')) h += `<section><h2>Histórico familiar</h2>${ul(lista('historico_familiar'), 'Nada registrado.')}</section>`;
+  if (secs.has('exames')) {
+    const ex = S.exames.filter((e) => e.status === 'conferido' && noPeriodo(e.data));
+    h += `<section><h2>Exames do período</h2>${ex.length ? ex.map((e) => {
+      const its = S.inds.filter((x) => x.exame_id === e.id);
+      return `<div class="dz-exame"><h3>${esc(e.titulo)} <small>${esc([dataBR(e.data), e.laboratorio].filter(Boolean).join(' · '))}</small></h3>
+        ${e.resumo ? `<p class="dz-pre">${esc(e.resumo)}</p>` : ''}
+        ${its.length ? `<table><thead><tr><th>Indicador</th><th>Resultado</th><th>Referência do exame</th></tr></thead><tbody>${its.map((x) =>
+          `<tr><td>${esc(x.nome_padronizado)}</td><td>${x.valor != null ? num(x.valor) : esc(x.valor_texto || '—')} ${esc(x.unidade || '')}${faixa(x.valor, x.ref_min, x.ref_max) === 'fora' ? ' <span class="dz-fora">fora da faixa</span>' : ''}</td><td>${esc(x.texto_referencia || '')}</td></tr>`).join('')}</tbody></table>` : ''}
+      </div>`;
+    }).join('') : '<p class="dz-vazio">Nenhum exame conferido no período.</p>'}</section>`;
+  }
+  if (secs.has('indicadores') && nomesInd.length) {
+    const ser = series();
+    h += `<section><h2>Evolução dos indicadores</h2>${nomesInd.map((n) => {
+      const l = (ser.get(n) || []).filter((x) => noPeriodo(x.data));
+      if (!l.length) return '';
+      const ult = l[l.length - 1];
+      const pts = l.filter((x) => x.valor != null && (x.unidade || '') === (ult.unidade || ''));
+      return `<div class="dz-ind"><h3>${esc(n)}${ult.unidade ? ` <small>(${esc(ult.unidade)})</small>` : ''}</h3>
+        ${pts.length > 1 ? grafico(pts, ult) : ''}
+        <p class="dz-serie">${l.map((x) => `${dataBR(x.data)}: <b>${x.valor != null ? num(x.valor) : esc(x.valor_texto || '—')}</b>`).join(' · ')}</p></div>`;
+    }).join('')}</section>`;
+  }
+  h += `<footer class="dz-rodape">Gerado pelo Life OS em ${geradoEm} — não substitui avaliação médica</footer>`;
+  document.getElementById('impressao')?.remove();
+  const div = document.createElement('div');
+  div.id = 'impressao';
+  div.innerHTML = h;
+  document.body.append(div);
+  document.body.classList.add('imprimindo');
+  const fim = () => { document.body.classList.remove('imprimindo'); div.remove(); window.removeEventListener('afterprint', fim); };
+  window.addEventListener('afterprint', fim);
+  setTimeout(() => window.print(), 80);
+}
+
+async function carregarJSZip() {
+  if (window.JSZip) return window.JSZip;
+  await new Promise((ok, falha) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = ok; s.onerror = falha;
+    document.head.append(s);
+  });
+  return window.JSZip;
+}
+
+async function exportar() {
+  const m = membroAtual();
+  const avisar = folhaEspera('Preparando a exportação…');
+  try {
+    const JSZip = await carregarJSZip();
+    const zip = new JSZip();
+    const exportado_em = new Date().toISOString();
+    zip.file('prontuario.json', JSON.stringify({
+      exportado_em, pessoa: { nome: m.nome, apelido: m.apelido }, ficha: S.ficha, itens: S.itens, exames: S.exames, indicadores: S.inds,
+    }, null, 2));
+    const seguro = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 60);
+    const todos = S.exames.flatMap((e) => (e.arquivos || []).map((a, i) => ({ e, a, i })));
+    let n = 0;
+    for (const { e, a, i } of todos) {
+      avisar(`Baixando arquivo ${++n} de ${todos.length}…`);
+      const blob = await C.loja.saude.baixarArquivo(a.caminho);
+      const ext = (a.caminho.split('.').pop() || 'bin');
+      zip.file(`arquivos/${e.data || 'sem-data'}_${seguro(e.titulo)}/${String(i + 1).padStart(2, '0')}.${ext}`, blob);
+    }
+    avisar('Compactando…');
+    const arquivo = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement('a');
+    link.href = url; link.download = `prontuario-${seguro(m.apelido || m.nome)}-${exportado_em.slice(0, 10)}.zip`;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    C.fecharFolha(); C.toast('Exportação pronta ✓');
+  } catch {
+    C.fecharFolha(); C.toast('Não consegui exportar. Verifique a internet e tente de novo.');
+  }
+}
+
+async function excluirProntuario() {
+  const m = membroAtual();
+  const nome = m.apelido || m.nome;
+  C.fecharFolha(true);
+  if (!confirm(`Excluir TODO o prontuário de ${nome}?\n\nApaga ficha, listas, exames, indicadores e arquivos. Não dá para desfazer.\nDica: exporte antes, se quiser guardar uma cópia.`)) return;
+  const digitado = prompt(`Para confirmar, digite o nome: ${nome}`);
+  if ((digitado || '').trim().toLowerCase() !== nome.toLowerCase()) return C.toast('Nome diferente: nada foi excluído.');
+  const avisar = folhaEspera('Excluindo o prontuário…');
+  avisar('Excluindo o prontuário…');
+  try {
+    await C.loja.saude.excluirProntuario(m);
+    C.fecharFolha(); C.toast(`Prontuário de ${nome} excluído`); carregarSaude();
+  } catch {
+    C.fecharFolha(); C.toast('A exclusão não terminou. Tente de novo para concluir.');
   }
 }
 async function salvarObs() {

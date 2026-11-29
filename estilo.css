@@ -268,6 +268,41 @@ body[data-tela="saude"] .fab, body[data-tela="financas"] .fab { display: none; }
 .sd-g-ponto { fill: var(--primaria); stroke: var(--superficie); stroke-width: 2; }
 .sd-g-ponto.fora { fill: var(--alta); }
 
+.sd-checks { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.sd-checks input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; accent-color: var(--primaria); }
+.sd-checks-ind { max-height: 220px; overflow: auto; border: 1px solid var(--linha); border-radius: 10px; padding: 10px; }
+
+/* dossiê: só aparece na impressão */
+#impressao { display: none; }
+@media print {
+  @page { margin: 16mm 14mm 20mm; }
+  body.imprimindo > *:not(#impressao) { display: none !important; }
+  body.imprimindo { background: #fff; color: #1E2124; }
+  body.imprimindo #impressao {
+    display: block; font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1E2124;
+    --primaria: #2F5D62; --tarefa: #6A9A7B; --alta: #C8862E; --linha: #E2DDD3; --texto-2: #62666B; --superficie: #fff;
+  }
+  #impressao .dz-cab { border-bottom: 2px solid #2F5D62; padding-bottom: 8px; margin-bottom: 10px; }
+  #impressao .dz-marca { color: #2F5D62; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 9pt; margin: 0; }
+  #impressao h1 { margin: 2px 0; font-size: 20pt; }
+  #impressao .dz-cab p { margin: 0; color: #444; }
+  #impressao section { margin-top: 12px; break-inside: avoid-page; }
+  #impressao h2 { font-size: 12.5pt; color: #2F5D62; margin: 0 0 4px; border-bottom: 1px solid #E2DDD3; padding-bottom: 2px; }
+  #impressao h3 { font-size: 11pt; margin: 8px 0 4px; text-transform: none; letter-spacing: 0; color: #1E2124; }
+  #impressao h3 small { font-weight: 400; color: #62666B; }
+  #impressao ul { margin: 0; padding-left: 18px; }
+  #impressao table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  #impressao th, #impressao td { text-align: left; border-bottom: 1px solid #E2DDD3; padding: 3px 4px; vertical-align: top; }
+  #impressao th { color: #62666B; font-weight: 600; }
+  #impressao .dz-exame, #impressao .dz-ind { break-inside: avoid; }
+  #impressao .dz-fora { color: #8A5A10; font-size: 8.5pt; border: 1px solid #C8862E; border-radius: 8px; padding: 0 4px; }
+  #impressao .dz-vazio { color: #62666B; margin: 0; }
+  #impressao .dz-pre { white-space: pre-wrap; margin: 0; }
+  #impressao .dz-serie { font-size: 9.5pt; margin: 2px 0 0; }
+  #impressao .sd-grafico { max-width: 120mm; }
+  #impressao .dz-rodape { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 8.5pt; color: #62666B; border-top: 1px solid #E2DDD3; padding-top: 3px; }
+}
+
 /* barra inferior e botão + */
 .abas {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;

@@ -201,6 +201,24 @@ function saudeSupabase(sb) {
     async linkArquivo(caminho) {
       return ok(await sb.storage.from('saude').createSignedUrl(caminho, 300)).signedUrl;
     },
+    async baixarArquivo(caminho) { return ok(await sb.storage.from('saude').download(caminho)); },
+    /** Apaga TODO o prontuário de uma pessoa: arquivos, exames (e indicadores), itens e ficha. O membro continua. */
+    async excluirProntuario(membro) {
+      const exames = ok(await sb.from('lifeos_exames').select('arquivos').eq('pessoa_id', membro.id));
+      const caminhos = exames.flatMap((e) => (e.arquivos || []).map((a) => a.caminho));
+      // sobras na pasta da pessoa (ex.: envio interrompido)
+      const pasta = `${membro.familia_id}/${membro.id}`;
+      const { data: subpastas } = await sb.storage.from('saude').list(pasta, { limit: 1000 });
+      for (const s of subpastas || []) {
+        const { data: arqs } = await sb.storage.from('saude').list(`${pasta}/${s.name}`, { limit: 1000 });
+        for (const a of arqs || []) caminhos.push(`${pasta}/${s.name}/${a.name}`);
+      }
+      const unicos = [...new Set(caminhos)];
+      for (let i = 0; i < unicos.length; i += 100) ok(await sb.storage.from('saude').remove(unicos.slice(i, i + 100)));
+      ok(await sb.from('lifeos_exames').delete().eq('pessoa_id', membro.id));
+      ok(await sb.from('lifeos_saude_itens').delete().eq('pessoa_id', membro.id));
+      ok(await sb.from('lifeos_saude_ficha').delete().eq('pessoa_id', membro.id));
+    },
   };
 }
 
@@ -264,6 +282,11 @@ function saudeDemo() {
     async dicionario() { return []; },
     async excluirExame(e) { exames.splice(exames.findIndex((x) => x.id === e.id), 1); },
     async linkArquivo() { return null; },
+    async baixarArquivo() { return new Blob(['arquivo de demonstração'], { type: 'text/plain' }); },
+    async excluirProntuario(m) {
+      delete fichas[m.id];
+      for (const arr of [itens, exames, inds]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
+    },
   };
 }
 
