@@ -82,6 +82,54 @@ const ESQUEMA = {
   },
 };
 
+// ---------- modo RECEITA ----------
+const SISTEMA_RECEITA = `Você transcreve receitas médicas (prescrições) para um prontuário pessoal.
+Sua tarefa é SOMENTE copiar o que está escrito na receita, organizado por medicamento.
+
+Regras obrigatórias:
+- Nunca sugira, calcule, ajuste ou complete dose, frequência, horário ou duração. Nunca interprete a prescrição.
+- "dose_texto" e "posologia_texto": copie LITERALMENTE como escrito (ex.: "Tomar 1 comprimido de 12 em 12 horas por 7 dias").
+- "horarios_impressos": só horários de relógio escritos explicitamente na receita (ex.: "8h e 20h" → ["08:00","20:00"]).
+  Se a receita só diz "de 12 em 12 horas" ou "2x ao dia", deixe a lista VAZIA — quem escolhe os horários é o paciente.
+- "duracao_texto": só se estiver escrita (ex.: "por 7 dias", "uso contínuo"). "uso_continuo_impresso": true só se a receita disser uso contínuo.
+- Se algo estiver ilegível ou ambíguo (letra de médico), deixe nulo, marque "legivel": false e explique em "observacao".
+- Não classifique, não comente indicações, interações ou riscos.
+- "data_receita" e "validade" no formato AAAA-MM-DD, só se escritas; senão nulo.`;
+
+const ESQUEMA_RECEITA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['medico', 'registro_profissional', 'data_receita', 'validade', 'medicamentos', 'avisos'],
+  properties: {
+    medico: nulo('string'),
+    registro_profissional: nulo('string'),
+    data_receita: nulo('string'),
+    validade: nulo('string'),
+    medicamentos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['nome', 'concentracao', 'forma', 'via', 'dose_texto', 'posologia_texto', 'duracao_texto', 'horarios_impressos', 'uso_continuo_impresso', 'legivel', 'observacao'],
+        properties: {
+          nome: { type: 'string' },
+          concentracao: nulo('string'),
+          forma: nulo('string'),
+          via: nulo('string'),
+          dose_texto: nulo('string'),
+          posologia_texto: nulo('string'),
+          duracao_texto: nulo('string'),
+          horarios_impressos: { type: 'array', items: { type: 'string' } },
+          uso_continuo_impresso: { type: 'boolean' },
+          legivel: { type: 'boolean' },
+          observacao: nulo('string'),
+        },
+      },
+    },
+    avisos: { type: 'array', items: { type: 'string' } },
+  },
+};
+
 function base64(buf: ArrayBuffer) {
   const bytes = new Uint8Array(buf);
   let s = '';
@@ -99,19 +147,30 @@ Deno.serve(async (req) => {
   if (!user) return json(req, { erro: 'não autenticado' }, 401);
   if (!ANTHROPIC_KEY) return json(req, { erro: 'Falta o segredo ANTHROPIC_API_KEY no Supabase.' }, 503);
 
-  const { exame_id } = await req.json().catch(() => ({}));
-  if (!exame_id) return json(req, { erro: 'Informe o exame.' }, 400);
-
-  // o exame precisa ser da família de quem chama
+  const corpoReq = await req.json().catch(() => ({}));
+  const modo = corpoReq.modo === 'receita' ? 'receita' : 'exame';
   const { data: eu } = await admin.from('lifeos_membros').select('familia_id').eq('user_id', user.id).maybeSingle();
-  const { data: exame } = await admin.from('lifeos_exames').select('id, familia_id, arquivos').eq('id', exame_id).maybeSingle();
-  if (!eu || !exame || exame.familia_id !== eu.familia_id) return json(req, { erro: 'Exame não encontrado.' }, 404);
+  if (!eu) return json(req, { erro: 'Família não encontrada.' }, 403);
 
-  // arquivos do exame → blocos de documento (PDF) e imagem
+  // arquivos a ler: do exame (modo exame) ou enviados pelo app (modo receita), sempre da pasta da família
+  let arquivos: { caminho: string; tipo: string; nome?: string }[] = [];
+  const exame_id = corpoReq.exame_id;
+  if (modo === 'exame') {
+    if (!exame_id) return json(req, { erro: 'Informe o exame.' }, 400);
+    const { data: exame } = await admin.from('lifeos_exames').select('id, familia_id, arquivos').eq('id', exame_id).maybeSingle();
+    if (!exame || exame.familia_id !== eu.familia_id) return json(req, { erro: 'Exame não encontrado.' }, 404);
+    arquivos = exame.arquivos ?? [];
+  } else {
+    arquivos = (Array.isArray(corpoReq.arquivos) ? corpoReq.arquivos : []).slice(0, 10);
+    if (!arquivos.length) return json(req, { erro: 'Envie a foto ou o PDF da receita.' }, 400);
+  }
+  const ref = modo === 'exame' ? exame_id : 'receita';
+
+  // arquivos → blocos de documento (PDF) e imagem
   const blocos: Anthropic.ContentBlockParam[] = [];
   const avisos: string[] = [];
   let total = 0;
-  for (const a of (exame.arquivos ?? []) as { caminho: string; tipo: string; nome?: string }[]) {
+  for (const a of arquivos) {
     if (!a.caminho?.startsWith(`${eu.familia_id}/`)) continue;
     const { data: arq, error } = await admin.storage.from('saude').download(a.caminho);
     if (error || !arq) { avisos.push(`Não consegui abrir o arquivo ${a.nome ?? ''}.`.trim()); continue; }
@@ -127,12 +186,19 @@ Deno.serve(async (req) => {
       avisos.push(`Formato não suportado pela leitura automática: ${a.nome ?? tipo}.`);
     }
   }
-  if (!blocos.length) return json(req, { erro: 'Este exame não tem arquivos legíveis (PDF ou foto).', avisos }, 422);
+  const doc = modo === 'exame' ? 'exame' : 'receita';
+  if (!blocos.length) return json(req, { erro: `${doc === 'exame' ? 'Este exame não tem' : 'Esta receita não tem'} arquivos legíveis (PDF ou foto).`, avisos }, 422);
 
-  // nomes padronizados que a família já usa, para a IA reaproveitar
-  const { data: nomes } = await admin.from('lifeos_indicadores_nomes').select('nome_padronizado').eq('familia_id', eu.familia_id).limit(500);
-  const { data: usados } = await admin.from('lifeos_indicadores').select('nome_padronizado').eq('familia_id', eu.familia_id).limit(2000);
-  const conhecidos = [...new Set([...(nomes ?? []), ...(usados ?? [])].map((x) => x.nome_padronizado))].sort();
+  let pedido: string;
+  if (modo === 'exame') {
+    // nomes padronizados que a família já usa, para a IA reaproveitar
+    const { data: nomes } = await admin.from('lifeos_indicadores_nomes').select('nome_padronizado').eq('familia_id', eu.familia_id).limit(500);
+    const { data: usados } = await admin.from('lifeos_indicadores').select('nome_padronizado').eq('familia_id', eu.familia_id).limit(2000);
+    const conhecidos = [...new Set([...(nomes ?? []), ...(usados ?? [])].map((x) => x.nome_padronizado))].sort();
+    pedido = `Extraia os dados deste exame seguindo as regras.\nNomes padronizados que a família já usa: ${conhecidos.length ? conhecidos.join('; ') : '(nenhum ainda)'}`;
+  } else {
+    pedido = 'Transcreva esta receita seguindo as regras. Copie a posologia exatamente como escrita.';
+  }
 
   const client = new Anthropic({ apiKey: ANTHROPIC_KEY });
   try {
@@ -142,38 +208,28 @@ Deno.serve(async (req) => {
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default', // se o modelo recusar por engano, a API tenta outro modelo na mesma chamada
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA } },
-      system: SISTEMA,
-      messages: [{
-        role: 'user',
-        content: [
-          ...blocos,
-          {
-            type: 'text',
-            text: `Extraia os dados deste exame seguindo as regras.\nNomes padronizados que a família já usa: ${
-              conhecidos.length ? conhecidos.join('; ') : '(nenhum ainda)'}`,
-          },
-        ],
-      }],
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: modo === 'exame' ? ESQUEMA : ESQUEMA_RECEITA } },
+      system: modo === 'exame' ? SISTEMA : SISTEMA_RECEITA,
+      messages: [{ role: 'user', content: [...blocos, { type: 'text', text: pedido }] }],
     // deno-lint-ignore no-explicit-any
     } as any);
 
     if (resp.stop_reason === 'refusal') {
-      console.error('ia: recusa', exame_id, resp.stop_details?.category ?? null);
-      return json(req, { erro: 'A IA não conseguiu ler este exame. Preencha os dados à mão.' }, 422);
+      console.error('ia: recusa', modo, ref, resp.stop_details?.category ?? null);
+      return json(req, { erro: `A IA não conseguiu ler ${modo === 'exame' ? 'este exame' : 'esta receita'}. Preencha os dados à mão.` }, 422);
     }
     if (resp.stop_reason === 'max_tokens') {
-      console.error('ia: resposta cortada', exame_id);
-      return json(req, { erro: 'O exame é longo demais para uma leitura só. Divida em partes.' }, 422);
+      console.error('ia: resposta cortada', modo, ref);
+      return json(req, { erro: 'O documento é longo demais para uma leitura só. Divida em partes.' }, 422);
     }
     const texto = (resp.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
     let dados;
     try { dados = JSON.parse(texto); } catch {
-      console.error('ia: JSON inválido', exame_id);
+      console.error('ia: JSON inválido', modo, ref);
       return json(req, { erro: 'A leitura veio incompleta. Tente de novo.' }, 502);
     }
     dados.avisos = [...avisos, ...(dados.avisos ?? [])];
-    console.log('ia: ok', exame_id, `${Date.now() - t0}ms`, `in=${resp.usage?.input_tokens} out=${resp.usage?.output_tokens}`);
+    console.log('ia: ok', modo, ref, `${Date.now() - t0}ms`, `in=${resp.usage?.input_tokens} out=${resp.usage?.output_tokens}`);
     return json(req, { ok: true, modelo: resp.model, dados });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) {
@@ -185,10 +241,10 @@ Deno.serve(async (req) => {
       return json(req, { erro: 'Muitas leituras seguidas. Espere um minuto e tente de novo.' }, 429);
     }
     if (e instanceof Anthropic.APIError) {
-      console.error('ia: erro da API', e.status, exame_id);
+      console.error('ia: erro da API', e.status, ref);
       return json(req, { erro: 'A IA não respondeu agora. Tente de novo em instantes.' }, 502);
     }
-    console.error('ia: falha', exame_id, e instanceof Error ? e.name : 'erro');
+    console.error('ia: falha', ref, e instanceof Error ? e.name : 'erro');
     return json(req, { erro: 'Falha na leitura. Tente de novo.' }, 500);
   }
 });
