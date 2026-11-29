@@ -43,6 +43,10 @@ test('ocorrências: semanal a partir do início', () => {
 test('ocorrências: anual em outro ano e 29/02', () => {
   assert.deepEqual(ocorrencias(item('2024-02-29', 'anual'), '2027-01-01', '2028-12-31'), ['2027-02-28', '2028-02-29']);
 });
+test('ocorrências: repetição com data final (remédio até o fim do tratamento)', () => {
+  const it = { ...item('2026-11-25', 'diaria'), recorrencia_fim: '2026-11-27' };
+  assert.deepEqual(ocorrencias(it, '2026-11-24', '2026-11-30'), ['2026-11-25', '2026-11-26', '2026-11-27']);
+});
 test('ocorrências: diária e única', () => {
   assert.deepEqual(ocorrencias(item('2026-11-25', 'diaria'), '2026-11-24', '2026-11-27'), ['2026-11-25', '2026-11-26', '2026-11-27']);
   assert.deepEqual(ocorrencias(item('2026-11-25', 'nenhuma'), '2026-11-26', '2026-11-30'), []);

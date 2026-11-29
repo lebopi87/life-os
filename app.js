@@ -539,7 +539,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-acao]');
   if (!b || !$app.contains(b)) return;
   const { acao, id, dia, aba } = b.dataset;
-  if (acao.startsWith('sd-')) return acaoSaude(acao, b);
+  if (acao.startsWith('sd-') || acao.startsWith('sb-')) return acaoSaude(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
     case 'aba':
@@ -665,7 +665,8 @@ async function iniciar() {
     $app.innerHTML = '<p class="carregando">Sem conexão. Abra de novo quando tiver internet.</p>';
     return;
   }
-  initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc });
+  initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc,
+    agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
   loja.aoSair(() => telaLogin());
   const sessao = await loja.sessao();
   if (sessao && loja.tipoLink) return telaCriarSenha(loja.tipoLink);

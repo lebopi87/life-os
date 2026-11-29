@@ -202,19 +202,104 @@ function saudeSupabase(sb) {
       return ok(await sb.storage.from('saude').createSignedUrl(caminho, 300)).signedUrl;
     },
     async baixarArquivo(caminho) { return ok(await sb.storage.from('saude').download(caminho)); },
+
+    // ----- Fase B -----
+    /** Sobe anexos (receitas, pedidos, carteirinha...) para {familia}/{pessoa}/{pasta}/{id}/NN.ext */
+    async enviarAnexos(membro, pasta, arquivos) {
+      const lote = crypto.randomUUID();
+      const lista = [];
+      for (let i = 0; i < arquivos.length; i++) {
+        const a = arquivos[i];
+        const ext = a.tipo === 'application/pdf' ? 'pdf' : (a.tipo.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const caminho = `${membro.familia_id}/${membro.id}/${pasta}/${lote}/${String(i + 1).padStart(2, '0')}.${ext}`;
+        ok(await sb.storage.from('saude').upload(caminho, a.blob, { contentType: a.tipo, upsert: false }));
+        lista.push({ caminho, nome: a.nome, tipo: a.tipo, tamanho: a.blob.size });
+      }
+      return lista;
+    },
+    async lerReceitaIA(arquivos) {
+      const { data, error } = await sb.functions.invoke('lifeos-exames-ia', { body: { modo: 'receita', arquivos } });
+      if (error) throw await erroFn(error, 'A leitura da receita falhou. Você pode preencher à mão.');
+      return data;
+    },
+    async medicos() { return ok(await sb.from('lifeos_medicos').select('*').order('nome')); },
+    async salvarMedico(row) {
+      const q = row.id ? sb.from('lifeos_medicos').update(row).eq('id', row.id) : sb.from('lifeos_medicos').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirMedico(id) { ok(await sb.from('lifeos_medicos').delete().eq('id', id)); },
+    async convenios(pessoaId) { return ok(await sb.from('lifeos_convenios').select('*').eq('pessoa_id', pessoaId).order('created_at')); },
+    async salvarConvenio(row) {
+      const q = row.id ? sb.from('lifeos_convenios').update(row).eq('id', row.id) : sb.from('lifeos_convenios').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirConvenio(c) {
+      const caminhos = (c.carteirinha || []).map((a) => a.caminho);
+      if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
+      ok(await sb.from('lifeos_convenios').delete().eq('id', c.id));
+    },
+    async consultas(pessoaId) { return ok(await sb.from('lifeos_consultas').select('*').eq('pessoa_id', pessoaId).order('created_at', { ascending: false })); },
+    /** Itens da agenda que pertencem à Saúde desta pessoa (datas de consultas, lembretes, retornos...). */
+    async itensSaude(pessoaId) {
+      return ok(await sb.from('lifeos_itens').select('id, titulo, tipo, inicio, dia_inteiro, recorrencia, recorrencia_fim, status, origem_tipo, origem_id, avisar_todos, lembrete_min')
+        .eq('origem_modulo', 'saude').eq('pessoa_id', pessoaId).limit(2000));
+    },
+    /** Consulta + o item da agenda que é a data dela (fonte única: o item). */
+    async agendarConsulta(membro, { medico_id, especialidade, titulo, inicio, lembrete_min, avisar_todos }) {
+      const c = ok(await sb.from('lifeos_consultas').insert({ pessoa_id: membro.id, medico_id, especialidade }).select().single());
+      const { data: { session } } = await sb.auth.getSession();
+      const item = await sb.from('lifeos_itens').insert({
+        user_id: session.user.id, familia_id: membro.familia_id, pessoa_id: membro.id, compartilhado: true,
+        origem_modulo: 'saude', origem_tipo: 'consulta', origem_id: c.id, titulo, tipo: 'consulta',
+        inicio, dia_inteiro: false, lembrete_min, avisar_todos,
+      });
+      if (item.error) { await sb.from('lifeos_consultas').delete().eq('id', c.id); throw item.error; }
+      return c;
+    },
+    async remarcarConsulta(consultaId, inicio, extra = {}) {
+      ok(await sb.from('lifeos_itens').update({ inicio, status: 'pendente', ...extra }).eq('origem_modulo', 'saude').eq('origem_tipo', 'consulta').eq('origem_id', consultaId));
+    },
+    async salvarConsulta(row) { return ok(await sb.from('lifeos_consultas').update(row).eq('id', row.id).select().single()); },
+    async excluirConsulta(c) {
+      const caminhos = (c.anexos || []).map((a) => a.caminho);
+      if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
+      ok(await sb.from('lifeos_consultas').delete().eq('id', c.id));
+    },
+    async medicamentos(pessoaId) { return ok(await sb.from('lifeos_medicamentos').select('*').eq('pessoa_id', pessoaId).order('nome')); },
+    async salvarMedicamento(row) {
+      const q = row.id ? sb.from('lifeos_medicamentos').update(row).eq('id', row.id) : sb.from('lifeos_medicamentos').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirMedicamento(m) {
+      // a receita pode ser compartilhada com outros remédios da mesma receita: só apaga o arquivo se ninguém mais usa
+      const caminhos = (m.receita || []).map((a) => a.caminho);
+      ok(await sb.from('lifeos_medicamentos').delete().eq('id', m.id));
+      if (caminhos.length) {
+        const outros = ok(await sb.from('lifeos_medicamentos').select('receita').eq('pessoa_id', m.pessoa_id));
+        const emUso = new Set(outros.flatMap((x) => (x.receita || []).map((a) => a.caminho)));
+        const livres = caminhos.filter((c) => !emUso.has(c));
+        if (livres.length) ok(await sb.storage.from('saude').remove(livres));
+      }
+    },
     /** Apaga TODO o prontuário de uma pessoa: arquivos, exames (e indicadores), itens e ficha. O membro continua. */
     async excluirProntuario(membro) {
       const exames = ok(await sb.from('lifeos_exames').select('arquivos').eq('pessoa_id', membro.id));
       const caminhos = exames.flatMap((e) => (e.arquivos || []).map((a) => a.caminho));
-      // sobras na pasta da pessoa (ex.: envio interrompido)
-      const pasta = `${membro.familia_id}/${membro.id}`;
-      const { data: subpastas } = await sb.storage.from('saude').list(pasta, { limit: 1000 });
-      for (const s of subpastas || []) {
-        const { data: arqs } = await sb.storage.from('saude').list(`${pasta}/${s.name}`, { limit: 1000 });
-        for (const a of arqs || []) caminhos.push(`${pasta}/${s.name}/${a.name}`);
-      }
+      // tudo o que estiver na pasta da pessoa (exames, receitas, consultas, carteirinha, sobras de envio)
+      const varrer = async (pasta, nivel) => {
+        const { data } = await sb.storage.from('saude').list(pasta, { limit: 1000 });
+        for (const x of data || []) {
+          if (x.id) caminhos.push(`${pasta}/${x.name}`);          // arquivo
+          else if (nivel < 4) await varrer(`${pasta}/${x.name}`, nivel + 1); // pasta
+        }
+      };
+      await varrer(`${membro.familia_id}/${membro.id}`, 0);
       const unicos = [...new Set(caminhos)];
       for (let i = 0; i < unicos.length; i += 100) ok(await sb.storage.from('saude').remove(unicos.slice(i, i + 100)));
+      // registros (os gatilhos tiram da agenda os lembretes futuros)
+      for (const t of ['lifeos_medicamentos', 'lifeos_consultas', 'lifeos_vacinas', 'lifeos_prevencao', 'lifeos_convenios']) {
+        ok(await sb.from(t).delete().eq('pessoa_id', membro.id));
+      }
       ok(await sb.from('lifeos_exames').delete().eq('pessoa_id', membro.id));
       ok(await sb.from('lifeos_saude_itens').delete().eq('pessoa_id', membro.id));
       ok(await sb.from('lifeos_saude_ficha').delete().eq('pessoa_id', membro.id));
@@ -243,6 +328,21 @@ function saudeDemo() {
   ex('2025-11-20', 'Laboratório B', [['Colesterol total', 198, 'mg/dL', null, 190], ['Glicose', 101, 'mg/dL', 70, 99], ['Hemoglobina', 14.8, 'g/dL', 13.5, 17.5]]);
   ex('2026-10-03', 'Laboratório A', [['Colesterol total', 176, 'mg/dL', null, 190], ['Glicose', 88, 'mg/dL', 70, 99], ['Hemoglobina', 15.4, 'g/dL', 13.5, 17.5], ['Vitamina D', 24, 'ng/mL', 30, 100]]);
   const espera = () => new Promise((r) => setTimeout(r, 150));
+  const hojeD = new Date();
+  const medicos = [
+    { id: id(), nome: 'Dra. Ana Exemplo', especialidade: 'Clínico geral', telefone: '(11) 3000-0000', whatsapp: '(11) 90000-0000', endereco: 'Av. Paulista, 1000, São Paulo', convenios: ['Unimed'], atende: ['m1', 'm2'] },
+    { id: id(), nome: 'Dr. Bruno Exemplo', especialidade: 'Oftalmologia', telefone: '(11) 3111-1111', whatsapp: '', endereco: 'Rua Augusta, 500, São Paulo', convenios: [], atende: ['m1'] },
+  ];
+  const convenios = [{ id: id(), pessoa_id: 'm1', operadora: 'Unimed', plano: 'Nacional Exemplo', carteirinha_numero: '0 000 000000000000 0', telefone_central: '0800 000 0000', observacoes: 'Reembolso em até 30 dias.', carteirinha: [] }];
+  const consultas = [
+    { id: id(), pessoa_id: 'm1', medico_id: medicos[0].id, especialidade: 'Clínico geral', status: 'realizada', orientacoes: 'Repetir exames em 1 ano.', informacoes: 'Exames de exemplo.', pedidos_exame: 'Hemograma, glicose', retorno_data: null, anexos: [] },
+    { id: id(), pessoa_id: 'm1', medico_id: medicos[1].id, especialidade: 'Oftalmologia', status: 'agendada', anexos: [] },
+  ];
+  const itensS = [
+    { id: id(), pessoa_id: 'm1', titulo: '🩺 Consulta: Dra. Ana Exemplo', tipo: 'consulta', inicio: new Date(hojeD.getTime() - 40 * 86400000).toISOString(), dia_inteiro: false, recorrencia: 'nenhuma', status: 'feito', origem_tipo: 'consulta', origem_id: consultas[0].id },
+    { id: id(), pessoa_id: 'm1', titulo: '🩺 Consulta: Dr. Bruno Exemplo', tipo: 'consulta', inicio: new Date(hojeD.getTime() + 9 * 86400000 + 3600000 * 5).toISOString(), dia_inteiro: false, recorrencia: 'nenhuma', status: 'pendente', origem_tipo: 'consulta', origem_id: consultas[1].id, lembrete_min: 60 },
+  ];
+  const meds = [{ id: id(), pessoa_id: 'm1', nome: 'Loratadina', dose: '10 mg', horarios: ['08:00'], inicio: '2026-01-10', fim: null, uso_continuo: true, prescrito_por: 'Dra. Ana Exemplo', motivo: 'Rinite', receita: [], receita_validade: null, status: 'em_uso', avisar_todos: false }];
   return {
     membros,
     async ficha(p) { await espera(); return { ficha: fichas[p] || null, itens: itens.filter((i) => i.pessoa_id === p).map((i) => ({ ...i })) }; },
@@ -283,9 +383,45 @@ function saudeDemo() {
     async excluirExame(e) { exames.splice(exames.findIndex((x) => x.id === e.id), 1); },
     async linkArquivo() { return null; },
     async baixarArquivo() { return new Blob(['arquivo de demonstração'], { type: 'text/plain' }); },
+
+    // ----- Fase B (demonstração) -----
+    async enviarAnexos(m, pasta, arqs) { await espera(); return arqs.map((a, i) => ({ caminho: `demo/${pasta}/${i}`, nome: a.nome, tipo: a.tipo, tamanho: a.blob.size })); },
+    async lerReceitaIA() {
+      await new Promise((r) => setTimeout(r, 900));
+      return { ok: true, dados: { medico: 'Dra. Exemplo', registro_profissional: 'CRM-SP 000000', data_receita: ymd(hojeD), validade: ymd(somaDias(hojeD, 30)), avisos: [],
+        medicamentos: [
+          { nome: 'Amoxicilina', concentracao: '500 mg', forma: 'cápsula', via: 'oral', dose_texto: '1 cápsula', posologia_texto: 'Tomar 1 cápsula de 8 em 8 horas por 7 dias', duracao_texto: 'por 7 dias', horarios_impressos: [], uso_continuo_impresso: false, legivel: true, observacao: null },
+          { nome: 'Loratadina', concentracao: '10 mg', forma: 'comprimido', via: 'oral', dose_texto: '1 comprimido', posologia_texto: '1 comprimido às 8h', duracao_texto: null, horarios_impressos: ['08:00'], uso_continuo_impresso: true, legivel: true, observacao: null },
+        ] } };
+    },
+    async medicos() { return medicos.map((x) => ({ ...x })); },
+    async salvarMedico(row) { if (row.id) { Object.assign(medicos.find((x) => x.id === row.id), row); return row; } const n = { ...row, id: id() }; medicos.push(n); return n; },
+    async excluirMedico(i) { medicos.splice(medicos.findIndex((x) => x.id === i), 1); },
+    async convenios(p) { return convenios.filter((c) => c.pessoa_id === p).map((c) => ({ ...c })); },
+    async salvarConvenio(row) { if (row.id) { Object.assign(convenios.find((x) => x.id === row.id), row); return row; } const n = { carteirinha: [], ...row, id: id() }; convenios.push(n); return n; },
+    async excluirConvenio(c) { convenios.splice(convenios.findIndex((x) => x.id === c.id), 1); },
+    async consultas(p) { return consultas.filter((c) => c.pessoa_id === p).map((c) => ({ ...c })); },
+    async itensSaude(p) { return itensS.filter((i) => i.pessoa_id === p).map((i) => ({ ...i })); },
+    async agendarConsulta(m, d) {
+      const c = { id: id(), pessoa_id: m.id, medico_id: d.medico_id, especialidade: d.especialidade, status: 'agendada', anexos: [] };
+      consultas.push(c);
+      itensS.push({ id: id(), pessoa_id: m.id, titulo: d.titulo, tipo: 'consulta', inicio: d.inicio, dia_inteiro: false, recorrencia: 'nenhuma', status: 'pendente', origem_tipo: 'consulta', origem_id: c.id, lembrete_min: d.lembrete_min });
+      return c;
+    },
+    async remarcarConsulta(cid, inicio) { const i = itensS.find((x) => x.origem_tipo === 'consulta' && x.origem_id === cid); if (i) i.inicio = inicio; },
+    async salvarConsulta(row) {
+      const c = consultas.find((x) => x.id === row.id); Object.assign(c, row);
+      if (row.status === 'realizada') { const i = itensS.find((x) => x.origem_tipo === 'consulta' && x.origem_id === c.id); if (i) i.status = 'feito'; }
+      if (row.status === 'cancelada') { const i = itensS.find((x) => x.origem_tipo === 'consulta' && x.origem_id === c.id); if (i) i.status = 'cancelado'; }
+      return { ...c };
+    },
+    async excluirConsulta(c) { consultas.splice(consultas.findIndex((x) => x.id === c.id), 1); },
+    async medicamentos(p) { return meds.filter((x) => x.pessoa_id === p).map((x) => ({ ...x })); },
+    async salvarMedicamento(row) { if (row.id) { Object.assign(meds.find((x) => x.id === row.id), row); return row; } const n = { receita: [], status: 'em_uso', horarios: [], ...row, id: id() }; meds.push(n); return n; },
+    async excluirMedicamento(m) { meds.splice(meds.findIndex((x) => x.id === m.id), 1); },
     async excluirProntuario(m) {
       delete fichas[m.id];
-      for (const arr of [itens, exames, inds]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
+      for (const arr of [itens, exames, inds, meds, consultas, convenios, itensS]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
     },
   };
 }

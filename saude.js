@@ -3,18 +3,24 @@
 // Regra: a IA só extrai; nada é salvo sem a conferência. A tela só mostra "dentro/fora da faixa do próprio exame".
 // Nada de dado de saúde em console.log.
 
-let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc }
+import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB } from './saude-b.js';
+export { abrirItemSaude, abrirRegistro } from './saude-b.js';
+
+let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou }
 export function initSaude(ctx) {
   C = ctx;
+  initSaudeB({ S, C, esc: (s) => C.esc(s), dataBR, prepararArquivo, folhaEspera, carregarSaude, membroAtual });
   document.addEventListener('change', aoMudar);
   document.addEventListener('input', aoDigitar);
 }
 
 const S = {
-  membros: [], pessoaId: null, sub: 'ficha',
+  membros: [], pessoaId: null, sub: 'resumo',
   ficha: null, itens: [], exames: [], inds: [],
+  medicos: [], convenios: [], consultas: [], meds: [], itensS: [], filtroMedico: '',
   carregando: false, erro: null, indSel: null, busca: '', pendentes: [],
 };
+export const estadoSaude = S;
 
 // ---------- utilidades ----------
 const esc = (s) => C.esc(s);
@@ -27,7 +33,6 @@ const TIPOS_EXAME = [['laboratorial', 'Laboratorial'], ['imagem', 'Imagem'], ['l
 const SANGUE = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const CATS = [
   { cat: 'alergia', titulo: 'Alergias', vazio: 'Nenhuma alergia registrada.', ph: 'Ex.: Dipirona, frutos do mar' },
-  { cat: 'medicamento', titulo: 'Medicamentos em uso', vazio: 'Nenhum medicamento em uso.', ph: 'Ex.: Losartana' },
   { cat: 'condicao', titulo: 'Doenças e condições', vazio: 'Nada registrado.', ph: 'Ex.: Hipotireoidismo' },
   { cat: 'cirurgia', titulo: 'Cirurgias e internações', vazio: 'Nada registrado.', ph: 'Ex.: Cirurgia de apendicite' },
   { cat: 'historico_familiar', titulo: 'Histórico familiar', vazio: 'Nada registrado.', ph: 'Ex.: Diabetes tipo 2' },
@@ -64,7 +69,7 @@ export async function carregarSaude() {
   if (!p) return;
   S.carregando = true; C.render();
   try {
-    const [f, ex, ind] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p)]);
+    const [f, ex, ind] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p), carregarB(p)]);
     if (p !== S.pessoaId) return;
     S.ficha = f.ficha; S.itens = f.itens; S.exames = ex; S.inds = ind; S.erro = null;
   } catch { S.erro = 'Não consegui carregar a saúde. Verifique a internet.'; }
@@ -77,15 +82,19 @@ export function telaSaude() {
   const m = membroAtual();
   const pessoas = S.membros.length > 1 ? `<div class="seg fseg sd-pessoas" role="tablist">${S.membros.map((x) =>
     `<button type="button" role="tab" data-acao="sd-pessoa" data-id="${esc(x.id)}" aria-selected="${x.id === S.pessoaId}">${esc(x.apelido || x.nome)}</button>`).join('')}</div>` : '';
-  const subs = [['ficha', 'Ficha'], ['exames', 'Exames'], ['indicadores', 'Indicadores']];
-  const seg = `<div class="seg fseg" role="tablist">${subs.map(([k, r]) =>
-    `<button type="button" role="tab" data-acao="sd-sub" data-sub="${k}" aria-selected="${S.sub === k}">${r}</button>`).join('')}</div>`;
+  const subs = [['resumo', 'Resumo'], ['consultas', 'Consultas'], ['remedios', 'Remédios'], ['exames', 'Exames'], ['ficha', 'Ficha']];
+  const ativo = S.sub === 'indicadores' ? 'exames' : S.sub;
+  const seg = `<div class="seg fseg sd-subs" role="tablist">${subs.map(([k, r]) =>
+    `<button type="button" role="tab" data-acao="sd-sub" data-sub="${k}" aria-selected="${ativo === k}">${r}</button>`).join('')}</div>`;
   let corpo = '';
   if (S.erro) corpo = `<p class="ferro">${esc(S.erro)}</p>`;
   else if (!m) corpo = '<p class="vazio">Carregando…</p>';
+  else if (S.sub === 'resumo') corpo = telaResumo();
+  else if (S.sub === 'consultas') corpo = telaConsultas();
+  else if (S.sub === 'remedios') corpo = telaRemedios();
   else if (S.sub === 'ficha') corpo = telaFicha();
   else if (S.sub === 'exames') corpo = telaExames();
-  else corpo = S.indSel ? telaIndicador(S.indSel) : telaIndicadores();
+  else corpo = S.indSel ? telaIndicador(S.indSel) : `<button type="button" class="pilula" data-acao="sd-sub" data-sub="exames" style="margin-top:10px">‹ Exames</button>${telaIndicadores()}`;
   return `<header class="topo"><div><p class="sobre">Prontuário${m ? ` de ${esc(m.apelido || m.nome)}` : ''}</p><h1>Saúde</h1></div>
       ${S.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>'
         : m ? '<button class="icone" type="button" data-acao="sd-menu" aria-label="Dossiê, exportar e excluir">⋯</button>' : ''}</header>
@@ -174,7 +183,8 @@ function telaExames() {
   let h = `<section class="fbox sd-novo"><h2>Novo exame</h2>
     <p class="fsub" style="margin:0 0 10px">Foto (várias páginas viram um exame só) ou PDF. A IA lê e você confere antes de salvar.</p>
     <div class="duas"><button type="button" class="primario" data-acao="sd-foto">📷 Foto</button>
-    <button type="button" class="pilula sd-btn" data-acao="sd-arq">📄 PDF ou imagem</button></div></section>`;
+    <button type="button" class="pilula sd-btn" data-acao="sd-arq">📄 PDF ou imagem</button></div>
+    ${S.inds.length ? '<button type="button" class="pilula sd-btn" data-acao="sd-sub" data-sub="indicadores" style="margin-top:8px;width:100%">📈 Evolução dos indicadores</button>' : ''}</section>`;
   if (!S.exames.length) return `${h}<p class="vazio" style="margin-top:14px">Nenhum exame ainda.</p>`;
   h += `<section class="fbox"><h2>Exames <span class="cont">${S.exames.length}</span></h2><ul class="sd-lista">${S.exames.map((e) => `
     <li><button type="button" data-acao="sd-exame" data-id="${esc(e.id)}">
@@ -487,6 +497,7 @@ function grafico(pts, ult) {
 
 // ---------- eventos ----------
 export function acaoSaude(acao, b) {
+  if (acao.startsWith('sb-')) return acaoSaudeB(acao, b);
   switch (acao) {
     case 'sd-pessoa':
       S.pessoaId = b.dataset.id; S.indSel = null;
@@ -559,7 +570,10 @@ function imprimirDossie(secs, de, ate, nomesInd) {
   let h = `<header class="dz-cab"><div><p class="dz-marca">Life OS · Dossiê de saúde</p><h1>${esc(m.nome)}</h1>
     <p>Período: ${dataBR(de)} a ${dataBR(ate)}${f.tipo_sanguineo && secs.has('ficha') ? ` · Tipo sanguíneo: <b>${esc(f.tipo_sanguineo)}</b>` : ''}</p></div></header>`;
   if (secs.has('alergias')) h += `<section><h2>Alergias</h2>${ul(lista('alergia'), 'Nenhuma alergia registrada.')}</section>`;
-  if (secs.has('medicamentos')) h += `<section><h2>Medicamentos em uso</h2>${ul(lista('medicamento'), 'Nenhum medicamento registrado.')}</section>`;
+  if (secs.has('medicamentos')) {
+    const emUso = S.meds.filter((x) => x.status === 'em_uso');
+    h += `<section><h2>Medicamentos em uso</h2>${emUso.length ? `<ul>${emUso.map((x) => `<li><b>${esc(x.nome)}</b>${[x.dose, x.horarios?.length ? x.horarios.join(', ') : '', x.uso_continuo ? 'uso contínuo' : x.fim ? `até ${dataBR(x.fim)}` : '', x.prescrito_por ? `prescrito por ${x.prescrito_por}` : ''].filter(Boolean).map((t) => ` — ${esc(t)}`).join('')}</li>`).join('')}</ul>` : '<p class="dz-vazio">Nenhum medicamento em uso.</p>'}</section>`;
+  }
   if (secs.has('ficha')) {
     h += `<section><h2>Doenças e condições</h2>${ul(lista('condicao'), 'Nada registrado.')}</section>`;
     h += `<section><h2>Cirurgias e internações</h2>${ul(lista('cirurgia'), 'Nada registrado.')}</section>`;
@@ -621,15 +635,25 @@ async function exportar() {
     const exportado_em = new Date().toISOString();
     zip.file('prontuario.json', JSON.stringify({
       exportado_em, pessoa: { nome: m.nome, apelido: m.apelido }, ficha: S.ficha, itens: S.itens, exames: S.exames, indicadores: S.inds,
+      medicamentos: S.meds, consultas: S.consultas, convenios: S.convenios, medicos: S.medicos,
+      agenda_saude: S.itensS.filter((i) => i.status !== 'cancelado'),
     }, null, 2));
     const seguro = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 60);
-    const todos = S.exames.flatMap((e) => (e.arquivos || []).map((a, i) => ({ e, a, i })));
+    const todos = [
+      ...S.exames.flatMap((e) => (e.arquivos || []).map((a, i) => ({ pasta: `exames/${e.data || 'sem-data'}_${seguro(e.titulo)}`, a, i }))),
+      ...S.consultas.flatMap((c) => (c.anexos || []).map((a, i) => ({ pasta: `consultas/${seguro(c.especialidade || 'consulta')}_${c.id.slice(0, 8)}`, a, i }))),
+      ...S.meds.flatMap((x) => (x.receita || []).map((a, i) => ({ pasta: `receitas/${seguro(x.nome)}`, a, i }))),
+      ...S.convenios.flatMap((c) => (c.carteirinha || []).map((a, i) => ({ pasta: `convenio/${seguro(c.operadora)}`, a, i }))),
+    ];
+    const vistos = new Set();
     let n = 0;
-    for (const { e, a, i } of todos) {
+    for (const { pasta, a, i } of todos) {
       avisar(`Baixando arquivo ${++n} de ${todos.length}…`);
+      if (vistos.has(`${pasta}|${a.caminho}`)) continue;
+      vistos.add(`${pasta}|${a.caminho}`);
       const blob = await C.loja.saude.baixarArquivo(a.caminho);
       const ext = (a.caminho.split('.').pop() || 'bin');
-      zip.file(`arquivos/${e.data || 'sem-data'}_${seguro(e.titulo)}/${String(i + 1).padStart(2, '0')}.${ext}`, blob);
+      zip.file(`arquivos/${pasta}/${String(i + 1).padStart(2, '0')}.${ext}`, blob);
     }
     avisar('Compactando…');
     const arquivo = await zip.generateAsync({ type: 'blob' });
@@ -666,6 +690,7 @@ async function salvarObs() {
   catch { C.toast('Não consegui salvar.'); }
 }
 async function aoMudar(ev) {
+  if (mudancaSaudeB(ev)) return;
   const el = ev.target;
   if (el.id === 'sd-sangue') {
     try { S.ficha = await C.loja.saude.salvarFicha(S.pessoaId, { tipo_sanguineo: el.value || null }); C.toast('Tipo sanguíneo salvo'); }

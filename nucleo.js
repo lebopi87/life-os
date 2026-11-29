@@ -27,6 +27,8 @@ export function montarInicio(data, hora) {
 /** Datas ('YYYY-MM-DD') em que o item acontece dentro de [de, ate], inclusive. */
 export function ocorrencias(item, de, ate) {
   if (!item.inicio) return [];
+  // repetição com data final (ex.: remédio até o fim do tratamento)
+  if (item.recorrencia && item.recorrencia !== 'nenhuma' && item.recorrencia_fim && item.recorrencia_fim < ate) ate = item.recorrencia_fim;
   const base = new Date(item.inicio);
   const baseY = ymd(base);
   const ini = de > baseY ? de : baseY;
