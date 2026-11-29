@@ -5,6 +5,7 @@ import {
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
 import { cardHoje, telaFinancas } from './financas.js';
+import { initSaude, telaSaude, carregarSaude, acaoSaude } from './saude.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
@@ -194,7 +195,7 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['financas', 'Finanças']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
     </nav>
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
 }
@@ -203,8 +204,9 @@ function render() {
   const tela = document.getElementById('tela');
   if (!tela) return;
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
+  document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
-    : st.tela === 'financas' ? telaFinancas(st.fin) : telaMes();
+    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : telaMes();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === st.tela ? 'page' : 'false'));
 }
 
@@ -537,11 +539,13 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-acao]');
   if (!b || !$app.contains(b)) return;
   const { acao, id, dia, aba } = b.dataset;
+  if (acao.startsWith('sd-')) return acaoSaude(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
     case 'aba':
       st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0);
       if (aba === 'financas') carregarRitmo();
+      if (aba === 'saude') carregarSaude();
       break;
     case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
     case 'fin-sub': st.fin.sub = b.dataset.sub; render(); break;
@@ -650,6 +654,7 @@ async function iniciarApp() {
   await carregar();
   verificarGoogle();
   carregarRitmo();
+  if (st.tela === 'saude') carregarSaude();
 }
 
 async function iniciar() {
@@ -660,6 +665,7 @@ async function iniciar() {
     $app.innerHTML = '<p class="carregando">Sem conexão. Abra de novo quando tiver internet.</p>';
     return;
   }
+  initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc });
   loja.aoSair(() => telaLogin());
   const sessao = await loja.sessao();
   if (sessao && loja.tipoLink) return telaCriarSenha(loja.tipoLink);

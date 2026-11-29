@@ -24,7 +24,8 @@ async function lojaSupabase() {
     async pedirLinkSenha(email) {
       ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${location.pathname}` }));
     },
-    async membros() { return ok(await sb.from('lifeos_membros').select('id, nome, apelido, email, user_id').order('created_at')); },
+    async membros() { return ok(await sb.from('lifeos_membros').select('id, familia_id, nome, apelido, email, user_id').order('created_at')); },
+    saude: saudeSupabase(sb),
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
       if (error) {
@@ -74,6 +75,7 @@ async function lojaSupabase() {
 }
 
 function lojaDemo() {
+  const saudeDemoInst = saudeDemo();
   const hoje = new Date();
   const d = (n) => ymd(somaDias(hoje, n));
   let seq = 0;
@@ -106,7 +108,8 @@ function lojaDemo() {
     tipoLink: null, erroLink: null,
     async definirSenha() {},
     async pedirLinkSenha() {},
-    async membros() { return [{ id: 'm1', nome: 'Leandro', apelido: 'Leandro', user_id: 'u1' }, { id: 'm2', nome: 'Daniele', apelido: 'Dani', user_id: null }]; },
+    saude: saudeDemoInst,
+    async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
@@ -119,6 +122,148 @@ function lojaDemo() {
         dias: { [d(0)]: { feitos: { r0: 1, r1: 1 } } },
       };
     },
+  };
+}
+
+// ---------- Saúde (prontuário da família) ----------
+const normNome = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+function saudeSupabase(sb) {
+  const erroFn = async (error, padrao) => {
+    let msg = padrao;
+    try { const j = await error.context.json(); if (j?.erro) msg = j.erro; } catch { /* sem corpo */ }
+    return new Error(msg);
+  };
+  return {
+    async ficha(pessoaId) {
+      const [f, itens] = await Promise.all([
+        sb.from('lifeos_saude_ficha').select('*').eq('pessoa_id', pessoaId).maybeSingle(),
+        sb.from('lifeos_saude_itens').select('*').eq('pessoa_id', pessoaId).order('data', { ascending: false, nullsFirst: false }).order('created_at'),
+      ]);
+      return { ficha: ok(f), itens: ok(itens) };
+    },
+    async salvarFicha(pessoaId, campos) {
+      return ok(await sb.from('lifeos_saude_ficha').upsert({ pessoa_id: pessoaId, ...campos }).select().single());
+    },
+    async salvarItem(row) {
+      const q = row.id ? sb.from('lifeos_saude_itens').update(row).eq('id', row.id) : sb.from('lifeos_saude_itens').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirItem(id) { ok(await sb.from('lifeos_saude_itens').delete().eq('id', id)); },
+
+    async exames(pessoaId) {
+      return ok(await sb.from('lifeos_exames').select('*').eq('pessoa_id', pessoaId).order('data', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }));
+    },
+    async indicadoresDoExame(exameId) {
+      return ok(await sb.from('lifeos_indicadores').select('*').eq('exame_id', exameId).order('created_at'));
+    },
+    async indicadores(pessoaId) {
+      return ok(await sb.from('lifeos_indicadores').select('id, exame_id, nome_padronizado, nome_original, valor, valor_texto, unidade, ref_min, ref_max, texto_referencia, data').eq('pessoa_id', pessoaId).order('data').limit(5000));
+    },
+    /** Cria o exame e sobe os arquivos em {familia}/{pessoa}/{exame}/. aoProgresso(i, total) */
+    async criarExame(membro, arquivos, aoProgresso) {
+      const exame = ok(await sb.from('lifeos_exames').insert({ pessoa_id: membro.id, titulo: 'Exame em leitura…' }).select().single());
+      const lista = [];
+      for (let i = 0; i < arquivos.length; i++) {
+        aoProgresso?.(i, arquivos.length);
+        const a = arquivos[i];
+        const ext = a.tipo === 'application/pdf' ? 'pdf' : (a.tipo.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const caminho = `${membro.familia_id}/${membro.id}/${exame.id}/${String(i + 1).padStart(2, '0')}.${ext}`;
+        ok(await sb.storage.from('saude').upload(caminho, a.blob, { contentType: a.tipo, upsert: false }));
+        lista.push({ caminho, nome: a.nome, tipo: a.tipo, tamanho: a.blob.size });
+      }
+      return ok(await sb.from('lifeos_exames').update({ arquivos: lista }).eq('id', exame.id).select().single());
+    },
+    async lerComIA(exameId) {
+      const { data, error } = await sb.functions.invoke('lifeos-exames-ia', { body: { exame_id: exameId } });
+      if (error) throw await erroFn(error, 'A leitura por IA falhou. Você pode preencher à mão.');
+      return data;
+    },
+    /** Grava a conferência: dados do exame, indicadores (substitui os anteriores) e o dicionário de nomes. */
+    async salvarConferencia(exame, campos, indicadores) {
+      ok(await sb.from('lifeos_exames').update({ ...campos, status: 'conferido' }).eq('id', exame.id));
+      ok(await sb.from('lifeos_indicadores').delete().eq('exame_id', exame.id));
+      if (indicadores.length) {
+        ok(await sb.from('lifeos_indicadores').insert(indicadores.map((x) => ({ ...x, exame_id: exame.id, pessoa_id: exame.pessoa_id, data: campos.data }))));
+        const nomes = new Map();
+        for (const x of indicadores) if (x.nome_original) nomes.set(normNome(x.nome_original), x.nome_padronizado);
+        const linhas = [...nomes].map(([nome_original_norm, nome_padronizado]) => ({ nome_original_norm, nome_padronizado }));
+        if (linhas.length) ok(await sb.from('lifeos_indicadores_nomes').upsert(linhas, { onConflict: 'familia_id,nome_original_norm' }));
+      }
+    },
+    async dicionario() { return ok(await sb.from('lifeos_indicadores_nomes').select('nome_original_norm, nome_padronizado')); },
+    async excluirExame(exame) {
+      const caminhos = (exame.arquivos || []).map((a) => a.caminho);
+      if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
+      ok(await sb.from('lifeos_exames').delete().eq('id', exame.id));
+    },
+    /** Link temporário (5 min) para abrir um arquivo do bucket privado. */
+    async linkArquivo(caminho) {
+      return ok(await sb.storage.from('saude').createSignedUrl(caminho, 300)).signedUrl;
+    },
+  };
+}
+
+function saudeDemo() {
+  const membros = [{ id: 'm1', familia_id: 'f1', nome: 'Leandro', apelido: 'Leandro', user_id: 'u1' }, { id: 'm2', familia_id: 'f1', nome: 'Daniele', apelido: 'Dani', user_id: 'u2' }];
+  const fichas = { m1: { pessoa_id: 'm1', tipo_sanguineo: 'O+', observacoes: 'Dados de exemplo.' } };
+  let seq = 0; const id = () => `d${++seq}`;
+  const itens = [
+    { id: id(), pessoa_id: 'm1', categoria: 'alergia', nome: 'Dipirona' },
+    { id: id(), pessoa_id: 'm1', categoria: 'condicao', nome: 'Rinite alérgica', status: 'ativa' },
+    { id: id(), pessoa_id: 'm1', categoria: 'cirurgia', nome: 'Apendicectomia', data: '2015-03-10' },
+    { id: id(), pessoa_id: 'm1', categoria: 'historico_familiar', nome: 'Hipertensão', parentesco: 'Pai' },
+    { id: id(), pessoa_id: 'm1', categoria: 'medicamento', nome: 'Loratadina', dose: '10 mg', horario: 'manhã' },
+  ];
+  const exames = [], inds = [];
+  const ex = (data, lab, vals) => {
+    const e = { id: id(), pessoa_id: 'm1', titulo: 'Exames de sangue', tipo: 'laboratorial', data, laboratorio: lab, arquivos: [], status: 'conferido' };
+    exames.push(e);
+    for (const [n, v, u, mi, ma] of vals) inds.push({ id: id(), exame_id: e.id, pessoa_id: 'm1', nome_padronizado: n, nome_original: n.toUpperCase(), valor: v, unidade: u, ref_min: mi, ref_max: ma, texto_referencia: mi != null ? `${mi} a ${ma} ${u}` : `< ${ma} ${u}`, data });
+  };
+  ex('2025-05-12', 'Laboratório A', [['Colesterol total', 212, 'mg/dL', null, 190], ['Glicose', 92, 'mg/dL', 70, 99], ['Hemoglobina', 15.1, 'g/dL', 13.5, 17.5]]);
+  ex('2025-11-20', 'Laboratório B', [['Colesterol total', 198, 'mg/dL', null, 190], ['Glicose', 101, 'mg/dL', 70, 99], ['Hemoglobina', 14.8, 'g/dL', 13.5, 17.5]]);
+  ex('2026-10-03', 'Laboratório A', [['Colesterol total', 176, 'mg/dL', null, 190], ['Glicose', 88, 'mg/dL', 70, 99], ['Hemoglobina', 15.4, 'g/dL', 13.5, 17.5], ['Vitamina D', 24, 'ng/mL', 30, 100]]);
+  const espera = () => new Promise((r) => setTimeout(r, 150));
+  return {
+    membros,
+    async ficha(p) { await espera(); return { ficha: fichas[p] || null, itens: itens.filter((i) => i.pessoa_id === p).map((i) => ({ ...i })) }; },
+    async salvarFicha(p, c) { fichas[p] = { ...(fichas[p] || { pessoa_id: p }), ...c }; return fichas[p]; },
+    async salvarItem(row) {
+      if (row.id) { const i = itens.find((x) => x.id === row.id); Object.assign(i, row); return { ...i }; }
+      const n = { ...row, id: id() }; itens.push(n); return { ...n };
+    },
+    async excluirItem(i) { itens.splice(itens.findIndex((x) => x.id === i), 1); },
+    async exames(p) { await espera(); return exames.filter((e) => e.pessoa_id === p).sort((a, b) => (b.data || '9').localeCompare(a.data || '9')).map((e) => ({ ...e })); },
+    async indicadoresDoExame(e) { return inds.filter((i) => i.exame_id === e).map((i) => ({ ...i })); },
+    async indicadores(p) { return inds.filter((i) => i.pessoa_id === p).sort((a, b) => a.data.localeCompare(b.data)).map((i) => ({ ...i })); },
+    async criarExame(m, arqs, prog) {
+      for (let i = 0; i < arqs.length; i++) { prog?.(i, arqs.length); await espera(); }
+      const e = { id: id(), pessoa_id: m.id, titulo: 'Exame em leitura…', tipo: 'laboratorial', data: null, arquivos: arqs.map((a) => ({ caminho: 'demo', nome: a.nome, tipo: a.tipo, tamanho: a.blob.size })), status: 'aguardando_revisao' };
+      exames.push(e); return { ...e };
+    },
+    async lerComIA() {
+      await new Promise((r) => setTimeout(r, 900));
+      return { ok: true, dados: {
+        titulo_sugerido: 'Hemograma e bioquímica', tipo: 'laboratorial', data_exame: '2026-11-25', laboratorio: 'Laboratório A', medico_solicitante: 'Dra. Exemplo', resumo_laudo: null,
+        avisos: ['Exemplo: a página 2 estava levemente cortada.'],
+        indicadores: [
+          { nome_original: 'COLESTEROL TOTAL - SORO', nome_padronizado: 'Colesterol total', valor: 185, valor_texto: null, unidade: 'mg/dL', ref_min: null, ref_max: 190, texto_referencia: 'Desejável: < 190 mg/dL', legivel: true, observacao: null },
+          { nome_original: 'GLICOSE', nome_padronizado: 'Glicose', valor: 104, valor_texto: null, unidade: 'mg/dL', ref_min: 70, ref_max: 99, texto_referencia: '70 a 99 mg/dL', legivel: true, observacao: null },
+          { nome_original: 'VITAMINA D (25-OH)', nome_padronizado: 'Vitamina D', valor: 31, valor_texto: null, unidade: 'ng/mL', ref_min: 30, ref_max: 100, texto_referencia: '30 a 100 ng/mL', legivel: true, observacao: null },
+          { nome_original: 'HBSAG', nome_padronizado: 'HBsAg', valor: null, valor_texto: 'Não reagente', unidade: null, ref_min: null, ref_max: null, texto_referencia: 'Não reagente', legivel: true, observacao: null },
+          { nome_original: 'FERRITINA', nome_padronizado: 'Ferritina', valor: null, valor_texto: null, unidade: 'µg/L', ref_min: null, ref_max: null, texto_referencia: null, legivel: false, observacao: 'Valor ilegível na foto' },
+        ],
+      } };
+    },
+    async salvarConferencia(e, campos, lista) {
+      Object.assign(exames.find((x) => x.id === e.id), campos, { status: 'conferido' });
+      for (let i = inds.length - 1; i >= 0; i--) if (inds[i].exame_id === e.id) inds.splice(i, 1);
+      for (const x of lista) inds.push({ ...x, id: id(), exame_id: e.id, pessoa_id: e.pessoa_id, data: campos.data });
+    },
+    async dicionario() { return []; },
+    async excluirExame(e) { exames.splice(exames.findIndex((x) => x.id === e.id), 1); },
+    async linkArquivo() { return null; },
   };
 }
 
