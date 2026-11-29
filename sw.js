@@ -1,6 +1,6 @@
 ﻿// Life OS — service worker: abre rápido e funciona sem internet (a casca do app).
 // Os dados (Supabase) sempre vão para a rede.
-const CACHE = 'lifeos-v7';
+const CACHE = 'lifeos-v8';
 const CASCA = ['./', 'index.html', 'estilo.css', 'app.js', 'nucleo.js', 'dados.js', 'financas.js', 'manifest.webmanifest',
   'icones/icone.svg', 'icones/icone-192.png', 'icones/apple-touch-icon.png'];
 

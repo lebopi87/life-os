@@ -321,11 +321,33 @@ function abrirMenu() {
   abrirFolha(`
     <div class="alca"></div>
     <p class="menu-email">${esc(email)}</p>
+    ${loja.demo ? '' : '<div id="menu-familia"><p class="menu-sub">Família…</p></div>'}
     ${blocoGoogle}
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
+    const caixaFamilia = folha.querySelector('#menu-familia');
+    let membros = [];
+    if (caixaFamilia) {
+      loja.membros().then((lista) => {
+        membros = lista;
+        caixaFamilia.innerHTML = `<p class="menu-sub fam-tit">Família</p>${lista.map((m) => `
+          <div class="fam-linha"><span>${esc(m.apelido || m.nome)}${m.user_id === st.sessao?.user?.id ? ' <small>· você</small>' : m.user_id ? ' <small>· com login</small>' : ' <small>· sem login</small>'}</span>
+          ${m.user_id ? '' : `<button type="button" class="pilula" data-menu="convidar" data-id="${esc(m.id)}">Convidar</button>`}</div>`).join('')}`;
+      }).catch(() => { caixaFamilia.innerHTML = ''; });
+    }
     folha.addEventListener('click', async (ev) => {
-      const op = ev.target.closest('[data-menu]')?.dataset.menu;
+      const alvo = ev.target.closest('[data-menu]');
+      const op = alvo?.dataset.menu;
+      if (op === 'convidar') {
+        const m = membros.find((x) => x.id === alvo.dataset.id);
+        const email = prompt(`E-mail de ${m.apelido || m.nome} para o convite:`, m.email || '');
+        if (!email) return;
+        if (!confirm(`Enviar convite do Life OS para ${email.trim()}?\n${m.apelido || m.nome} vai receber um e-mail para criar a própria senha.`)) return;
+        alvo.disabled = true;
+        try { await loja.convidar(m.id, email.trim()); fecharFolha(); toast(`Convite enviado para ${m.apelido || m.nome}`); }
+        catch (e) { alvo.disabled = false; toast(e.message); }
+        return;
+      }
       if (op === 'g-conectar') {
         try { const r = await loja.google('link'); if (!r?.url) throw new Error('sem url'); location.href = r.url; }
         catch (e) { console.error(e); toast('Não consegui abrir o Google. A configuração no Google Cloud já foi feita?'); }
@@ -584,6 +606,31 @@ function telaLogin() {
   });
 }
 
+// Quem abre o link do convite (ou de redefinição) já entra logado, mas ainda sem senha.
+function telaCriarSenha(tipo) {
+  $app.innerHTML = `
+    <main class="login">
+      <div class="marca"><img src="icones/icone.svg" alt="" width="56" height="56"><h1>Life OS</h1></div>
+      <p class="dica" style="margin-top:0">${tipo === 'invite' ? 'Boas-vindas! Crie a sua senha para entrar no Life OS.' : 'Crie uma senha nova.'}</p>
+      <form id="form-senha">
+        <input type="password" name="senha" autocomplete="new-password" placeholder="Senha (mínimo 8 caracteres)" minlength="8" required aria-label="Senha">
+        <input type="password" name="senha2" autocomplete="new-password" placeholder="Repita a senha" minlength="8" required aria-label="Repita a senha">
+        <button class="primario" type="submit">Salvar senha e entrar</button>
+        <p class="erro" role="alert"></p>
+      </form>
+    </main>`;
+  const f = document.getElementById('form-senha');
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const erro = f.querySelector('.erro'), btn = f.querySelector('button');
+    if (f.senha.value.length < 8) { erro.textContent = 'Use pelo menos 8 caracteres.'; return; }
+    if (f.senha.value !== f.senha2.value) { erro.textContent = 'As duas senhas não são iguais.'; return; }
+    btn.disabled = true; erro.textContent = '';
+    try { await loja.definirSenha(f.senha.value); toast('Senha criada ✓'); await iniciarApp(); }
+    catch (e) { btn.disabled = false; erro.textContent = /weak|short|least/i.test(e.message || '') ? 'Senha fraca: tente uma mais longa.' : 'Não consegui salvar a senha. Tente de novo.'; }
+  });
+}
+
 async function iniciarApp() {
   st.sessao = await loja.sessao();
   st.tela = lembrar('tela', 'hoje');
@@ -602,7 +649,13 @@ async function iniciar() {
     return;
   }
   loja.aoSair(() => telaLogin());
-  if (!(await loja.sessao())) return telaLogin();
+  const sessao = await loja.sessao();
+  if (sessao && loja.tipoLink) return telaCriarSenha(loja.tipoLink);
+  if (!sessao) {
+    telaLogin();
+    if (loja.erroLink) document.querySelector('#form-login .erro').textContent = 'O link expirou ou já foi usado. Peça um convite novo.';
+    return;
+  }
   await iniciarApp();
 }
 

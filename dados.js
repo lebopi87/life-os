@@ -9,10 +9,27 @@ const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 
 async function lojaSupabase() {
+  // Link de convite / redefinição: o Supabase devolve "#access_token=...&type=invite" na URL.
+  // Guardamos o tipo ANTES de o cliente ler e limpar a URL, para mostrar a tela "Criar senha".
+  const tipoLink = new URLSearchParams(location.hash.slice(1)).get('type');
+  const erroLink = new URLSearchParams(location.hash.slice(1)).get('error_description');
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
   return {
     demo: false,
+    tipoLink: ['invite', 'recovery'].includes(tipoLink) ? tipoLink : null,
+    erroLink,
+    async definirSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
+    async membros() { return ok(await sb.from('lifeos_membros').select('id, nome, apelido, email, user_id').order('created_at')); },
+    async convidar(membroId, email) {
+      const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
+      if (error) {
+        let msg = 'Não consegui enviar o convite.';
+        try { const j = await error.context.json(); if (j?.erro) msg = j.erro; } catch { /* sem corpo */ }
+        throw new Error(msg);
+      }
+      return data;
+    },
     async sessao() { return (await sb.auth.getSession()).data.session; },
     async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async sair() { await sb.auth.signOut(); },
@@ -82,6 +99,10 @@ function lojaDemo() {
     async atualizar(id, patch) { const i = itens.find((x) => x.id === id); Object.assign(i, patch); return { ...i }; },
     async excluir(id) { itens.splice(itens.findIndex((x) => x.id === id), 1); },
     async google() { return { conectado: false }; },
+    tipoLink: null, erroLink: null,
+    async definirSenha() {},
+    async membros() { return [{ id: 'm1', nome: 'Leandro', apelido: 'Leandro', user_id: 'u1' }, { id: 'm2', nome: 'Daniele', apelido: 'Dani', user_id: null }]; },
+    async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
     async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
