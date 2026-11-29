@@ -311,5 +311,6 @@ h3 { font-size: 13px; font-weight: 600; color: var(--texto-2); margin: 12px 0 6p
 #form-login input { border: 1px solid var(--linha); background: var(--superficie); border-radius: 12px; padding: 13px 14px; font-size: 16px; }
 .erro { color: var(--perigo); min-height: 20px; margin: 0; font-size: 14px; }
 .dica { color: var(--texto-2); font-size: 13px; }
+.link-senha { border: 0; background: transparent; color: var(--primaria); font-size: 14px; padding: 10px 0; margin-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

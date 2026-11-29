@@ -589,9 +589,21 @@ function telaLogin() {
         <button class="primario" type="submit">Entrar</button>
         <p class="erro" role="alert"></p>
       </form>
+      <button type="button" class="link-senha" id="esqueci">Esqueci a senha / primeiro acesso</button>
       <p class="dica">Mesma conta dos seus outros apps no Supabase.</p>
     </main>`;
   const f = document.getElementById('form-login');
+  document.getElementById('esqueci').addEventListener('click', async () => {
+    const email = (prompt('Seu e-mail: vamos mandar um link para você criar a senha.', f.email.value.trim()) || '').trim();
+    if (!email) return;
+    try {
+      await loja.pedirLinkSenha(email);
+      f.querySelector('.erro').textContent = '';
+      toast('Se esse e-mail tiver conta, o link chega em instantes (veja também o lixo eletrônico).');
+    } catch (e) {
+      f.querySelector('.erro').textContent = /rate|seconds|many/i.test(e.message || '') ? 'Muitos pedidos seguidos. Espere um minuto e tente de novo.' : 'Não consegui enviar o link. Tente de novo.';
+    }
+  });
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const btn = f.querySelector('button');

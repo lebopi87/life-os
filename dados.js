@@ -20,6 +20,10 @@ async function lojaSupabase() {
     tipoLink: ['invite', 'recovery'].includes(tipoLink) ? tipoLink : null,
     erroLink,
     async definirSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
+    // manda por e-mail um link que abre o Life OS na tela "Criar senha" (esqueci a senha / primeiro acesso)
+    async pedirLinkSenha(email) {
+      ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${location.pathname}` }));
+    },
     async membros() { return ok(await sb.from('lifeos_membros').select('id, nome, apelido, email, user_id').order('created_at')); },
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
@@ -101,6 +105,7 @@ function lojaDemo() {
     async google() { return { conectado: false }; },
     tipoLink: null, erroLink: null,
     async definirSenha() {},
+    async pedirLinkSenha() {},
     async membros() { return [{ id: 'm1', nome: 'Leandro', apelido: 'Leandro', user_id: 'u1' }, { id: 'm2', nome: 'Daniele', apelido: 'Dani', user_id: null }]; },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
