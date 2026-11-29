@@ -3,13 +3,15 @@
 // Regra: a IA só extrai; nada é salvo sem a conferência. A tela só mostra "dentro/fora da faixa do próprio exame".
 // Nada de dado de saúde em console.log.
 
-import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB } from './saude-b.js';
-export { abrirItemSaude, abrirRegistro } from './saude-b.js';
+import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB, abrirItemSaude, abrirRegistro } from './saude-b.js';
+import { initSaudeC, carregarC, telaPrevencao, telaVacinas, acaoSaudeC, cardPrevencaoResumo, abrirOutroItem } from './saude-c.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou }
 export function initSaude(ctx) {
   C = ctx;
-  initSaudeB({ S, C, esc: (s) => C.esc(s), dataBR, prepararArquivo, folhaEspera, carregarSaude, membroAtual });
+  const base = { S, C, esc: (s) => C.esc(s), dataBR, prepararArquivo, folhaEspera, carregarSaude, membroAtual };
+  initSaudeB({ ...base, abrirOutro: abrirOutroItem });
+  initSaudeC(base);
   document.addEventListener('change', aoMudar);
   document.addEventListener('input', aoDigitar);
 }
@@ -17,7 +19,7 @@ export function initSaude(ctx) {
 const S = {
   membros: [], pessoaId: null, sub: 'resumo',
   ficha: null, itens: [], exames: [], inds: [],
-  medicos: [], convenios: [], consultas: [], meds: [], itensS: [], filtroMedico: '',
+  medicos: [], convenios: [], consultas: [], meds: [], itensS: [], filtroMedico: '', prevencao: [], vacinas: [],
   carregando: false, erro: null, indSel: null, busca: '', pendentes: [],
 };
 export const estadoSaude = S;
@@ -69,7 +71,7 @@ export async function carregarSaude() {
   if (!p) return;
   S.carregando = true; C.render();
   try {
-    const [f, ex, ind] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p), carregarB(p)]);
+    const [f, ex, ind] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p), carregarB(p), carregarC(p)]);
     if (p !== S.pessoaId) return;
     S.ficha = f.ficha; S.itens = f.itens; S.exames = ex; S.inds = ind; S.erro = null;
   } catch { S.erro = 'Não consegui carregar a saúde. Verifique a internet.'; }
@@ -82,14 +84,16 @@ export function telaSaude() {
   const m = membroAtual();
   const pessoas = S.membros.length > 1 ? `<div class="seg fseg sd-pessoas" role="tablist">${S.membros.map((x) =>
     `<button type="button" role="tab" data-acao="sd-pessoa" data-id="${esc(x.id)}" aria-selected="${x.id === S.pessoaId}">${esc(x.apelido || x.nome)}</button>`).join('')}</div>` : '';
-  const subs = [['resumo', 'Resumo'], ['consultas', 'Consultas'], ['remedios', 'Remédios'], ['exames', 'Exames'], ['ficha', 'Ficha']];
+  const subs = [['resumo', 'Resumo'], ['consultas', 'Consultas'], ['remedios', 'Remédios'], ['exames', 'Exames'], ['prevencao', 'Prevenção'], ['vacinas', 'Vacinas'], ['ficha', 'Ficha']];
   const ativo = S.sub === 'indicadores' ? 'exames' : S.sub;
   const seg = `<div class="seg fseg sd-subs" role="tablist">${subs.map(([k, r]) =>
     `<button type="button" role="tab" data-acao="sd-sub" data-sub="${k}" aria-selected="${ativo === k}">${r}</button>`).join('')}</div>`;
   let corpo = '';
   if (S.erro) corpo = `<p class="ferro">${esc(S.erro)}</p>`;
   else if (!m) corpo = '<p class="vazio">Carregando…</p>';
-  else if (S.sub === 'resumo') corpo = telaResumo();
+  else if (S.sub === 'resumo') corpo = telaResumo() + cardPrevencaoResumo();
+  else if (S.sub === 'prevencao') corpo = telaPrevencao();
+  else if (S.sub === 'vacinas') corpo = telaVacinas();
   else if (S.sub === 'consultas') corpo = telaConsultas();
   else if (S.sub === 'remedios') corpo = telaRemedios();
   else if (S.sub === 'ficha') corpo = telaFicha();
@@ -498,6 +502,7 @@ function grafico(pts, ult) {
 // ---------- eventos ----------
 export function acaoSaude(acao, b) {
   if (acao.startsWith('sb-')) return acaoSaudeB(acao, b);
+  if (acao.startsWith('sc-')) return acaoSaudeC(acao, b);
   switch (acao) {
     case 'sd-pessoa':
       S.pessoaId = b.dataset.id; S.indSel = null;
@@ -515,6 +520,22 @@ export function acaoSaude(acao, b) {
     case 'sd-ind-voltar': S.indSel = null; C.render(); break;
     case 'sd-menu': abrirMenuSaude(); break;
   }
+}
+
+// ---------- ligação com a agenda ----------
+/** Abre na Saúde o registro de um item da agenda (consulta, remédio, retorno, vacina, prevenção). */
+export async function abrirNaSaude(item, { registrar = false } = {}) {
+  if (item.pessoa_id && item.pessoa_id !== S.pessoaId) {
+    S.pessoaId = item.pessoa_id;
+    try { localStorage.setItem('lifeos:saude-pessoa', S.pessoaId); } catch { /* ok */ }
+  }
+  S.sub = { consulta: 'consultas', retorno: 'consultas', medicamento: 'remedios', receita: 'remedios', vacina: 'vacinas', prevencao: 'prevencao' }[item.origem_tipo] || 'resumo';
+  await carregarSaude();
+  if (registrar && item.origem_tipo === 'consulta') {
+    const c = S.consultas.find((x) => x.id === item.origem_id);
+    if (c) return abrirRegistro(c);
+  }
+  abrirItemSaude(item.id, item);
 }
 
 // ---------- Dossiê, exportar e excluir ----------

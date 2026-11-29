@@ -351,7 +351,7 @@ export function telaRemedios() {
     const rec = m.receita_validade ? (m.receita_validade < hoje ? '⚠ receita vencida' : `receita até ${X.dataBR(m.receita_validade)}`) : '';
     return `<li><button type="button" data-acao="sb-med" data-id="${esc(m.id)}">
       <span class="titulo">💊 ${esc(m.nome)}${m.dose ? ` <small class="fmuted">${esc(m.dose)}</small>` : ''}${m.avisar_todos ? ' <small class="fmuted">· avisa os dois</small>' : ''}</span>
-      <span class="meta">${esc([m.horarios.length ? m.horarios.join(' · ') : 'sem horário', fim, rec].filter(Boolean).join(' · '))}</span></button></li>`;
+      <span class="meta">${esc([textoDias(m.dias_semana), m.horarios.length ? m.horarios.join(' · ') : 'sem horário', fim, rec].filter(Boolean).join(' · '))}</span></button></li>`;
   };
   return `<section class="fbox"><div class="duas"><button type="button" class="primario" data-acao="sb-med-novo">+ Remédio</button>
       <label class="pilula sd-btn">📷 Ler receita<input type="file" accept="application/pdf,image/*" multiple hidden id="sb-receita"></label></div>
@@ -359,6 +359,12 @@ export function telaRemedios() {
     <section class="fbox"><h2>Em uso <span class="cont">${emUso.length}</span></h2>${emUso.length ? `<ul class="sd-lista">${emUso.map(linha).join('')}</ul>` : '<p class="vazio">Nenhum.</p>'}</section>
     ${enc.length ? `<details class="fbox sb-enc"><summary><h2 style="display:inline">Encerrados <span class="cont">${enc.length}</span></h2></summary><ul class="sd-lista">${enc.map(linha).join('')}</ul></details>` : ''}`;
 }
+
+const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+/** Frequência: vazio = todo dia; senão, os dias da semana marcados (0 = domingo). */
+const diasHtml = (dias, nome) => `<div class="sb-dias" role="group" aria-label="Dias da semana">${LETRAS.map((l, d) =>
+  `<label title="${DIAS[d]}"><input type="checkbox" ${nome ? `name="${nome}"` : 'data-dia'} value="${d}"${dias.includes(d) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+const textoDias = (dias) => (!dias?.length ? '' : dias.length === 7 ? 'todo dia' : dias.slice().sort().map((d) => DIAS[d]).join(', '));
 
 const horariosHtml = (lista) => `<div class="sb-horarios">${lista.map((h, i) => `<span class="sb-hora">${esc(h)}<button type="button" data-h="rm" data-i="${i}" aria-label="Remover ${esc(h)}">×</button></span>`).join('')}
   <input type="time" data-h="novo" aria-label="Adicionar horário"><button type="button" class="pilula" data-h="add">+ Horário</button></div>`;
@@ -370,6 +376,10 @@ function abrirRemedio(m) {
     <div class="duas"><label class="campo"><span>Nome</span><input name="nome" value="${esc(v.nome || '')}" placeholder="Ex.: Losartana"></label>
       <label class="campo"><span>Dose</span><input name="dose" value="${esc(v.dose || '')}" placeholder="Ex.: 50 mg, 1 comprimido"></label></div>
     <div class="campo"><span>Horários (lembretes)</span><div class="sb-h-caixa">${horariosHtml(horarios)}</div></div>
+    <div class="campo"><span>Quando</span><div class="seg" role="radiogroup">
+      <label><input type="radio" name="freq" value="dia"${(v.dias_semana || []).length ? '' : ' checked'}><span>Todo dia</span></label>
+      <label><input type="radio" name="freq" value="semana"${(v.dias_semana || []).length ? ' checked' : ''}><span>Dias da semana</span></label></div>
+      <div class="sb-dias-caixa"${(v.dias_semana || []).length ? '' : ' hidden'}>${diasHtml(v.dias_semana || [], 'dias')}</div></div>
     <div class="duas"><label class="campo"><span>Início</span><input type="date" name="inicio" value="${esc(v.inicio || hojeISO())}"></label>
       <label class="campo"><span>Fim</span><input type="date" name="fim" value="${esc(v.fim || '')}"${v.uso_continuo ? ' disabled' : ''}></label></div>
     <label class="sd-checks"><span><input type="checkbox" name="uso_continuo"${v.uso_continuo ? ' checked' : ''}> Uso contínuo</span></label>
@@ -383,6 +393,7 @@ function abrirRemedio(m) {
     const f = folha.querySelector('form');
     const caixaH = folha.querySelector('.sb-h-caixa');
     f.uso_continuo.addEventListener('change', () => { f.fim.disabled = f.uso_continuo.checked; if (f.uso_continuo.checked) f.fim.value = ''; });
+    f.querySelectorAll('input[name="freq"]').forEach((r) => r.addEventListener('change', () => { folha.querySelector('.sb-dias-caixa').hidden = f.freq.value !== 'semana'; }));
     caixaH.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-h]'); if (!b) return;
       if (b.dataset.h === 'rm') horarios.splice(+b.dataset.i, 1);
@@ -395,7 +406,9 @@ function abrirRemedio(m) {
       const pendente = caixaH.querySelector('[data-h="novo"]').value;
       if (pendente && !horarios.includes(pendente)) horarios.push(pendente);
       const val = (n) => f.elements[n].value.trim() || null;
-      const row = { pessoa_id: X.S.pessoaId, nome: f.nome.value.trim(), dose: val('dose'), horarios: horarios.sort(), inicio: f.inicio.value || hojeISO(),
+      const dias = f.freq.value === 'semana' ? [...f.querySelectorAll('input[name="dias"]:checked')].map((i) => +i.value) : [];
+      if (f.freq.value === 'semana' && !dias.length) return X.C.toast('Marque os dias da semana.');
+      const row = { pessoa_id: X.S.pessoaId, nome: f.nome.value.trim(), dose: val('dose'), horarios: horarios.sort(), dias_semana: dias.length === 7 ? [] : dias, inicio: f.inicio.value || hojeISO(),
         fim: f.uso_continuo.checked ? null : val('fim'), uso_continuo: f.uso_continuo.checked, prescrito_por: val('prescrito_por'),
         receita_validade: val('receita_validade'), motivo: val('motivo'), avisar_todos: f.avisar_todos.checked };
       if (row.fim && row.fim < row.inicio) return X.C.toast('O fim não pode ser antes do início.');
@@ -442,10 +455,10 @@ function conferirReceita(d, anexos, medicoNome, medicoId) {
   const hoje = hojeISO();
   const itens = (d?.medicamentos || []).map((x) => ({
     incluir: true, nome: [x.nome, x.concentracao].filter(Boolean).join(' '), dose: x.dose_texto || '', posologia: x.posologia_texto || '',
-    duracao: x.duracao_texto || '', horarios: (x.horarios_impressos || []).filter((h) => /^\d{2}:\d{2}$/.test(h)),
+    duracao: x.duracao_texto || '', horarios: (x.horarios_impressos || []).filter((h) => /^\d{2}:\d{2}$/.test(h)), dias: [],
     uso_continuo: !!x.uso_continuo_impresso, legivel: x.legivel !== false, observacao: x.observacao || '',
   }));
-  if (!itens.length) itens.push({ incluir: true, nome: '', dose: '', posologia: '', duracao: '', horarios: [], uso_continuo: false, legivel: true, observacao: '' });
+  if (!itens.length) itens.push({ incluir: true, nome: '', dose: '', posologia: '', duracao: '', horarios: [], dias: [], uso_continuo: false, legivel: true, observacao: '' });
   const prescritor = medicoNome || d?.medico || '';
   const card = (x, i) => `<div class="sd-conf-ind${x.legivel ? '' : ' ilegivel'}" data-i="${i}">
     <label class="sd-checks"><span><input type="checkbox" data-k="incluir"${x.incluir ? ' checked' : ''}> Cadastrar este remédio</span></label>
@@ -454,6 +467,7 @@ function conferirReceita(d, anexos, medicoNome, medicoId) {
     ${x.posologia ? `<p class="sb-posologia"><small class="fmuted">Na receita:</small> ${esc(x.posologia)}${x.duracao && !x.posologia.includes(x.duracao) ? ` · ${esc(x.duracao)}` : ''}</p>` : ''}
     ${!x.legivel || x.observacao ? `<small class="sd-obs-ia">⚠ ${esc(x.observacao || 'Trecho ilegível: confira na receita.')}</small>` : ''}
     <div class="campo"><span>Horários que você vai seguir</span><div class="sb-h-caixa" data-hc="${i}">${horariosHtml(x.horarios)}</div></div>
+    <div class="campo"><span>Dias da semana <small class="fmuted">(nenhum marcado = todo dia)</small></span><div data-dc="${i}">${diasHtml(x.dias, null)}</div></div>
     <div class="duas"><label class="campo"><span>Início</span><input type="date" data-k="inicio" value="${hoje}"></label>
       <label class="campo"><span>Fim</span><input type="date" data-k="fim"${x.uso_continuo ? ' disabled' : ''}></label></div>
     <label class="sd-checks"><span><input type="checkbox" data-k="uso_continuo"${x.uso_continuo ? ' checked' : ''}> Uso contínuo</span></label>
@@ -470,6 +484,11 @@ function conferirReceita(d, anexos, medicoNome, medicoId) {
     const caixa = folha.querySelector('#rc-itens');
     caixa.addEventListener('input', (ev) => { const el = ev.target.closest('[data-k]'); if (!el) return; const x = itens[+el.closest('[data-i]').dataset.i]; x[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
     caixa.addEventListener('change', (ev) => {
+      if (ev.target.matches('[data-dia]')) { // dias da semana de um remédio
+        const dc = ev.target.closest('[data-dc]');
+        itens[+dc.dataset.dc].dias = [...dc.querySelectorAll('[data-dia]:checked')].map((i) => +i.value);
+        return;
+      }
       const el = ev.target.closest('[data-k]'); if (!el) return;
       const card1 = el.closest('[data-i]'), x = itens[+card1.dataset.i];
       x[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
@@ -494,6 +513,7 @@ function conferirReceita(d, anexos, medicoNome, medicoId) {
         for (const x of escolhidos) {
           await X.C.loja.saude.salvarMedicamento({
             pessoa_id: X.S.pessoaId, nome: x.nome.trim(), dose: x.dose.trim() || null, horarios: x.horarios.sort(), inicio: x.inicio || hoje,
+            dias_semana: (x.dias || []).length === 7 ? [] : (x.dias || []),
             fim: x.uso_continuo ? null : (x.fim || null), uso_continuo: !!x.uso_continuo, prescrito_por: f.prescritor.value.trim() || null, medico_id: medicoId || null,
             receita: anexos, receita_validade: f.validade.value || null, avisar_todos: f.avisar.checked,
             observacao: x.posologia ? `Na receita: ${x.posologia}` : null,

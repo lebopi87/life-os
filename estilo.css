@@ -12,6 +12,7 @@
   --compromisso: #4A6FA5;
   --tarefa: #6A9A7B;
   --aniversario: #C8707E;
+  --saude: #8A6DB5;
   --alta: #E0A458;
   --perigo: #A8463E;
   --sombra: 0 10px 30px rgba(30, 33, 36, .12);
@@ -32,6 +33,7 @@
     --compromisso: #7C9BD0;
     --tarefa: #8DBA9C;
     --aniversario: #E08F9B;
+    --saude: #B49AD8;
     --alta: #E8B46E;
     --perigo: #E07A70;
     --sombra: 0 10px 30px rgba(0, 0, 0, .45);
@@ -90,6 +92,7 @@ h3 { font-size: 13px; font-weight: 600; color: var(--texto-2); margin: 12px 0 6p
 .t-compromisso { --cor: var(--compromisso); }
 .t-tarefa { --cor: var(--tarefa); }
 .t-aniversario { --cor: var(--aniversario); }
+.t-saude { --cor: var(--saude); }
 
 .check {
   flex: none; width: 52px; height: 52px; border: 0; background: transparent; position: relative; padding: 0;
@@ -293,6 +296,16 @@ body[data-tela="saude"] .fab, body[data-tela="financas"] .fab { display: none; }
 .sb-enc summary { list-style: none; cursor: pointer; }
 .sb-enc summary::-webkit-details-marker { display: none; }
 label.pilula.sd-btn { cursor: pointer; }
+.sc-sit { display: inline-block; font-size: 11px; font-weight: 650; padding: 1px 8px; border-radius: 999px; margin-left: 4px; vertical-align: 2px; border: 1px solid var(--linha); color: var(--texto-2); }
+.sc-sit.em_dia { color: var(--tarefa); border-color: var(--tarefa); }
+.sc-sit.vence { color: var(--alta); border-color: var(--alta); }
+.sc-sit.atrasado { color: #241A08; background: var(--alta); border-color: var(--alta); }
+.sb-dias { display: flex; gap: 4px; margin-top: 6px; }
+.sb-dias label { flex: 1; }
+.sb-dias input { position: absolute; opacity: 0; pointer-events: none; }
+.sb-dias span { display: grid; place-items: center; height: 36px; border-radius: 10px; border: 1px solid var(--linha); font-weight: 650; color: var(--texto-2); }
+.sb-dias input:checked + span { background: var(--primaria); border-color: var(--primaria); color: var(--primaria-texto); }
+.sb-dias input:focus-visible + span { outline: 2px solid var(--primaria); }
 .sd-checks { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .sd-checks input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; accent-color: var(--primaria); }
 .sd-checks-ind { max-height: 220px; overflow: auto; border: 1px solid var(--linha); border-radius: 10px; padding: 10px; }

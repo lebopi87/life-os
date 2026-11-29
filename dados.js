@@ -92,6 +92,11 @@ function lojaDemo() {
     novo({ titulo: 'Reunião de pais', tipo: 'compromisso', inicio: montarInicio(d(1), '19:00') }),
     novo({ titulo: 'Pagar luz', inicio: montarInicio(d(5), null), dia_inteiro: true, recorrencia: 'mensal' }),
     novo({ titulo: 'Jantar com a Bia', tipo: 'compromisso', inicio: montarInicio(d(9), '20:00') }),
+    // itens que vieram da Saúde (da família)
+    novo({ titulo: '💊 Loratadina 10 mg', tipo: 'compromisso', inicio: montarInicio(d(-30), '08:00'), recorrencia: 'diaria', lembrete_min: 0,
+      origem_modulo: 'saude', origem_tipo: 'medicamento', origem_id: `${saudeDemoInst.demoIds.med}@08:00`, pessoa_id: 'm1', compartilhado: true }),
+    novo({ titulo: '🩺 Consulta: Dr. Bruno Exemplo', tipo: 'consulta', inicio: montarInicio(d(0), '17:00'), lembrete_min: 60,
+      origem_modulo: 'saude', origem_tipo: 'consulta', origem_id: saudeDemoInst.demoIds.consulta, pessoa_id: 'm1', compartilhado: true }),
   ];
   const feitos = [];
   const espera = () => new Promise((r) => setTimeout(r, 120));
@@ -265,6 +270,22 @@ function saudeSupabase(sb) {
       if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
       ok(await sb.from('lifeos_consultas').delete().eq('id', c.id));
     },
+    async prevencao(pessoaId) { return ok(await sb.from('lifeos_prevencao').select('*').eq('pessoa_id', pessoaId).order('cuidado')); },
+    async salvarPrevencao(row) {
+      const q = row.id ? sb.from('lifeos_prevencao').update(row).eq('id', row.id) : sb.from('lifeos_prevencao').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirPrevencao(id) { ok(await sb.from('lifeos_prevencao').delete().eq('id', id)); },
+    async vacinas(pessoaId) { return ok(await sb.from('lifeos_vacinas').select('*').eq('pessoa_id', pessoaId).order('data', { ascending: false, nullsFirst: false })); },
+    async salvarVacina(row) {
+      const q = row.id ? sb.from('lifeos_vacinas').update(row).eq('id', row.id) : sb.from('lifeos_vacinas').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirVacina(v) {
+      const caminhos = (v.comprovante || []).map((a) => a.caminho);
+      if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
+      ok(await sb.from('lifeos_vacinas').delete().eq('id', v.id));
+    },
     async medicamentos(pessoaId) { return ok(await sb.from('lifeos_medicamentos').select('*').eq('pessoa_id', pessoaId).order('nome')); },
     async salvarMedicamento(row) {
       const q = row.id ? sb.from('lifeos_medicamentos').update(row).eq('id', row.id) : sb.from('lifeos_medicamentos').insert(row);
@@ -342,9 +363,20 @@ function saudeDemo() {
     { id: id(), pessoa_id: 'm1', titulo: '🩺 Consulta: Dra. Ana Exemplo', tipo: 'consulta', inicio: new Date(hojeD.getTime() - 40 * 86400000).toISOString(), dia_inteiro: false, recorrencia: 'nenhuma', status: 'feito', origem_tipo: 'consulta', origem_id: consultas[0].id },
     { id: id(), pessoa_id: 'm1', titulo: '🩺 Consulta: Dr. Bruno Exemplo', tipo: 'consulta', inicio: new Date(hojeD.getTime() + 9 * 86400000 + 3600000 * 5).toISOString(), dia_inteiro: false, recorrencia: 'nenhuma', status: 'pendente', origem_tipo: 'consulta', origem_id: consultas[1].id, lembrete_min: 60 },
   ];
+  const prev = [
+    { id: id(), pessoa_id: 'm1', cuidado: 'Exames de sangue', periodicidade_meses: 12, orientado_por: 'Dra. Ana Exemplo', ultimo_realizado: '2026-10-03', gatilho_tipo: 'exame_laboratorial' },
+    { id: id(), pessoa_id: 'm1', cuidado: 'Oftalmologista', periodicidade_meses: 12, orientado_por: 'Dr. Bruno Exemplo', ultimo_realizado: '2025-12-10', gatilho_tipo: 'consulta_especialidade', gatilho_valor: 'Oftalmologia' },
+    { id: id(), pessoa_id: 'm1', cuidado: 'Dentista', periodicidade_meses: 6, orientado_por: null, ultimo_realizado: '2026-03-01', gatilho_tipo: 'manual' },
+    { id: id(), pessoa_id: 'm1', cuidado: 'Dermatologista', periodicidade_meses: null, orientado_por: null, ultimo_realizado: null, gatilho_tipo: 'consulta_especialidade', gatilho_valor: 'Dermatologia' },
+  ];
+  const vacs = [
+    { id: id(), pessoa_id: 'm1', vacina: 'Influenza', dose: 'Dose anual', data: '2026-04-20', local: 'UBS Exemplo', lote: 'ABC123', proxima_dose: '2027-04-20', comprovante: [] },
+    { id: id(), pessoa_id: 'm1', vacina: 'Hepatite B', dose: '2ª dose', data: '2026-09-01', local: 'Clínica Exemplo', lote: null, proxima_dose: '2027-03-01', comprovante: [] },
+  ];
   const meds = [{ id: id(), pessoa_id: 'm1', nome: 'Loratadina', dose: '10 mg', horarios: ['08:00'], inicio: '2026-01-10', fim: null, uso_continuo: true, prescrito_por: 'Dra. Ana Exemplo', motivo: 'Rinite', receita: [], receita_validade: null, status: 'em_uso', avisar_todos: false }];
   return {
     membros,
+    demoIds: { med: meds[0].id, consulta: consultas[1].id, vacina: vacs[0].id },
     async ficha(p) { await espera(); return { ficha: fichas[p] || null, itens: itens.filter((i) => i.pessoa_id === p).map((i) => ({ ...i })) }; },
     async salvarFicha(p, c) { fichas[p] = { ...(fichas[p] || { pessoa_id: p }), ...c }; return fichas[p]; },
     async salvarItem(row) {
@@ -416,6 +448,18 @@ function saudeDemo() {
       return { ...c };
     },
     async excluirConsulta(c) { consultas.splice(consultas.findIndex((x) => x.id === c.id), 1); },
+    async prevencao(p) {
+      return prev.filter((x) => x.pessoa_id === p).map((x) => {
+        let proximo = null;
+        if (x.ultimo_realizado && x.periodicidade_meses) { const [y, m, d] = x.ultimo_realizado.split('-').map(Number); proximo = ymd(new Date(y, m - 1 + x.periodicidade_meses, d)); }
+        return { ...x, proximo };
+      });
+    },
+    async salvarPrevencao(row) { if (row.id) { Object.assign(prev.find((x) => x.id === row.id), row); return row; } const n = { gatilho_tipo: 'manual', ...row, id: id() }; prev.push(n); return n; },
+    async excluirPrevencao(i) { prev.splice(prev.findIndex((x) => x.id === i), 1); },
+    async vacinas(p) { return vacs.filter((x) => x.pessoa_id === p).map((x) => ({ ...x })); },
+    async salvarVacina(row) { if (row.id) { Object.assign(vacs.find((x) => x.id === row.id), row); return row; } const n = { comprovante: [], ...row, id: id() }; vacs.push(n); return n; },
+    async excluirVacina(v) { vacs.splice(vacs.findIndex((x) => x.id === v.id), 1); },
     async medicamentos(p) { return meds.filter((x) => x.pessoa_id === p).map((x) => ({ ...x })); },
     async salvarMedicamento(row) { if (row.id) { Object.assign(meds.find((x) => x.id === row.id), row); return row; } const n = { receita: [], status: 'em_uso', horarios: [], ...row, id: id() }; meds.push(n); return n; },
     async excluirMedicamento(m) { meds.splice(meds.findIndex((x) => x.id === m.id), 1); },

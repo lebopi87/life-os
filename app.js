@@ -5,7 +5,7 @@ import {
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
 import { cardHoje, telaFinancas } from './financas.js';
-import { initSaude, telaSaude, carregarSaude, acaoSaude } from './saude.js';
+import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
@@ -13,6 +13,7 @@ const st = {
   tela: 'hoje', itens: [], feitos: new Set(), rotina: null, sessao: null,
   refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
   google: { conectado: false, email: null },
+  membros: [], // família (para mostrar de quem é cada item compartilhado)
   // Finanças (Ritmo): só em memória, buscado na hora ao abrir/atualizar
   fin: { dados: null, carregando: false, erro: null, semAcesso: false, sub: 'mes', mes: null },
 };
@@ -64,10 +65,15 @@ function linhaItem({ item, dia }, { mostrarData = false } = {}) {
     if (item.fim) h += `–${hm(new Date(item.fim))}`;
     partes.push(h);
   }
-  if (ROTULO_REC[item.recorrencia]) partes.push(ROTULO_REC[item.recorrencia]);
+  if (ROTULO_REC[item.recorrencia] && item.origem_modulo !== 'saude') partes.push(ROTULO_REC[item.recorrencia]);
+  if (item.compartilhado && item.pessoa_id && st.membros.length > 1) {
+    const p = st.membros.find((m) => m.id === item.pessoa_id);
+    if (p) partes.push(item.avisar_todos ? `${p.apelido || p.nome} · avisa os dois` : (p.apelido || p.nome));
+  }
   if (item.lembrete_min != null) partes.push('🔔');
   const atrasado = !f && dia && dia < hojeY() && item.recorrencia === 'nenhuma';
-  return `<li class="item t-${item.tipo}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
+  const saude = item.origem_modulo === 'saude';
+  return `<li class="item t-${item.tipo}${saude ? ' t-saude' : ''}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
     <button class="check" type="button" data-acao="alternar" data-id="${esc(item.id)}" data-dia="${dia || ''}"
       aria-pressed="${f}" aria-label="${f ? 'Desmarcar' : 'Marcar como feito'}: ${esc(item.titulo)}"></button>
     <button class="corpo" type="button" data-acao="editar" data-id="${esc(item.id)}">
@@ -170,7 +176,7 @@ function telaMes() {
     const d = somaDias(ini, k), dy = ymd(d);
     if (k === 35 && d.getMonth() !== m) break; // não mostra uma 6ª linha vazia
     const ls = porDia[dy] || [];
-    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
+    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${l.item.origem_modulo === 'saude' ? ' t-saude' : ''}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
     html += `<button type="button" class="gdia${d.getMonth() !== m ? ' fora' : ''}${dy === h ? ' e-hoje' : ''}${dy === st.diaSel ? ' sel' : ''}"
       data-acao="sel-dia" data-dia="${dy}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${ls.length} itens"><span>${d.getDate()}</span><span class="pontos">${pontos}</span></button>`;
   }
@@ -284,11 +290,19 @@ async function verificarGoogle() {
 }
 
 // ---------- ações ----------
+/** Item de saúde na agenda: abre o registro correspondente no módulo Saúde. */
+function irParaSaude(item, opcoes) {
+  st.tela = 'saude'; guardar('tela', 'saude'); render(); window.scrollTo(0, 0);
+  abrirNaSaude(item, opcoes);
+}
+
 async function alternar(id, dia) {
   const item = st.itens.find((i) => i.id === id);
   if (!item) return;
   const rec = item.recorrencia !== 'nenhuma';
   const estava = feito(item, dia);
+  // concluir uma consulta = registrar a consulta (o registro marca o item como feito)
+  if (!estava && item.origem_modulo === 'saude' && item.origem_tipo === 'consulta') return irParaSaude(item, { registrar: true });
   const k = chave(id, dia);
   const aplicar = (marcado) => {
     if (rec) marcado ? st.feitos.add(k) : st.feitos.delete(k);
@@ -552,7 +566,11 @@ document.addEventListener('click', (ev) => {
     case 'fin-atualizar': carregarRitmo(); break;
     case 'fin-mes': if (b.dataset.mes) { st.fin.mes = b.dataset.mes; carregarRitmo(); } break;
     case 'novo': abrirItem({ dia: dia || (st.tela === 'mes' ? st.diaSel : null) }); break;
-    case 'editar': abrirItem({ id }); break;
+    case 'editar': {
+      const it = st.itens.find((i) => i.id === id);
+      if (it?.origem_modulo === 'saude') irParaSaude(it); else abrirItem({ id });
+      break;
+    }
     case 'alternar': alternar(id, dia || null); break;
     case 'menu': abrirMenu(); break;
     case 'sel-dia': {
@@ -651,6 +669,7 @@ async function iniciarApp() {
   st.sessao = await loja.sessao();
   st.tela = lembrar('tela', 'hoje');
   montarCasca(); render();
+  loja.membros().then((l) => { st.membros = l; render(); }).catch(() => {});
   await carregar();
   verificarGoogle();
   carregarRitmo();
