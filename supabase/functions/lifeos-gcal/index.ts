@@ -1,8 +1,12 @@
-// Life OS → Google Agenda (mão única).
+// Life OS → Google Agenda (mão única), POR PESSOA.
+// Cada item vai para o Google de quem ele é:
+//   - item pessoal → Google de quem criou;
+//   - item da família (ex.: saúde) → Google da pessoa do item; com "avisar_todos" → Google de todos os membros conectados.
+// Um evento por (item, usuário) em lifeos_gcal_eventos. A sincronia roda para TODOS os membros conectados da família
+// de quem chama (assim a consulta que você marca para a Dani chega no Google dela na hora).
 // Publicada com verify_jwt = false porque o Google chama o retorno do OAuth (GET) sem login do Supabase.
-// Todas as outras rotas (POST) conferem o token do usuário aqui dentro.
 //
-// Segredos (Supabase → Edge Functions → Secrets): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+// Segredos: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -85,10 +89,10 @@ async function gcal(acesso: string, method: string, caminho: string, corpo?: unk
 const dataLocal = (d: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const REGRA: Record<string, string> = { diaria: 'DAILY', semanal: 'WEEKLY', mensal: 'MONTHLY', anual: 'YEARLY' };
-const COR: Record<string, string> = { compromisso: '9', tarefa: '2', aniversario: '4' };
+const COR: Record<string, string> = { compromisso: '9', tarefa: '2', aniversario: '4', consulta: '3' };
 
 // deno-lint-ignore no-explicit-any
-function evento(i: any) {
+function evento(i: any, nomePessoa: string | null) {
   const ini = new Date(i.inicio);
   let start, end;
   if (i.dia_inteiro) {
@@ -97,19 +101,30 @@ function evento(i: any) {
     start = { date: d };
     end = { date: new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10) };
   } else {
-    const fim = i.fim ? new Date(i.fim) : new Date(ini.getTime() + (i.tipo === 'compromisso' ? 60 : 30) * 60_000);
+    const fim = i.fim ? new Date(i.fim) : new Date(ini.getTime() + (['compromisso', 'consulta'].includes(i.tipo) ? 60 : 30) * 60_000);
     start = { dateTime: ini.toISOString(), timeZone: FUSO };
     end = { dateTime: fim.toISOString(), timeZone: FUSO };
   }
+  let recurrence: string[] = [];
+  if (REGRA[i.recorrencia]) {
+    let regra = `RRULE:FREQ=${REGRA[i.recorrencia]}`;
+    if (i.recorrencia_fim) {
+      // até o fim do dia (horário de Brasília) da data final
+      regra += i.dia_inteiro
+        ? `;UNTIL=${i.recorrencia_fim.replace(/-/g, '')}`
+        : `;UNTIL=${new Date(`${i.recorrencia_fim}T23:59:59-03:00`).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`;
+    }
+    recurrence = [regra];
+  }
   const feito = i.status === 'feito';
+  const saude = i.origem_modulo === 'saude';
   return {
     summary: (feito ? '✓ ' : '') + i.titulo,
-    description: [i.descricao, 'Criado no Life OS'].filter(Boolean).join('\n\n'),
-    start, end,
-    recurrence: REGRA[i.recorrencia] ? [`RRULE:FREQ=${REGRA[i.recorrencia]}`] : [],
+    description: [i.descricao, saude && nomePessoa ? `Saúde · ${nomePessoa}` : null, 'Criado no Life OS'].filter(Boolean).join('\n\n'),
+    start, end, recurrence,
     reminders: { useDefault: false, overrides: !feito && i.lembrete_min != null ? [{ method: 'popup', minutes: i.lembrete_min }] : [] },
-    colorId: COR[i.tipo],
-    transparency: i.tipo === 'compromisso' ? 'opaque' : 'transparent',
+    colorId: saude ? '3' : COR[i.tipo],
+    transparency: ['compromisso', 'consulta'].includes(i.tipo) ? 'opaque' : 'transparent',
     extendedProperties: { private: { lifeos_id: i.id } },
   };
 }
@@ -157,8 +172,8 @@ async function retornoOAuth(url: URL) {
     if (!calId) {
       const cal = await gcal(t.access_token, 'POST', '/calendars', { summary: 'Life OS', timeZone: FUSO, description: 'Itens da agenda do Life OS' });
       calId = cal.id as string;
-      // calendário novo: todos os itens precisam ser enviados de novo
-      await admin.from('lifeos_itens').update({ gcal_event_id: null, gcal_pendente: true }).eq('user_id', uid);
+      // calendário novo: os eventos deste usuário precisam ser enviados de novo
+      await admin.from('lifeos_gcal_eventos').delete().eq('user_id', uid);
     }
     const { error } = await admin.from('lifeos_google').upsert({
       user_id: uid, refresh_token: t.refresh_token, calendar_id: calId, email, atualizado_em: new Date().toISOString(),
@@ -166,49 +181,109 @@ async function retornoOAuth(url: URL) {
     if (error) throw error;
     return voltarAoApp('ok');
   } catch (e) {
-    console.error('retorno OAuth', e);
+    console.error('retorno OAuth', e instanceof Error ? e.message : 'erro');
     return voltarAoApp('erro');
   }
 }
 
-async function sincronizar(uid: string) {
+// ---------- sincronia ----------
+// deno-lint-ignore no-explicit-any
+type Item = any;
+const COLUNAS = 'id, user_id, familia_id, pessoa_id, compartilhado, avisar_todos, titulo, descricao, tipo, inicio, fim, dia_inteiro, recorrencia, recorrencia_fim, status, lembrete_min, origem_modulo, updated_at';
+
+/** Sincroniza o Google de UM usuário. Retorna quantos itens processou e se sobrou trabalho. */
+async function sincronizarUsuario(uid: string, meuMembroId: string | null, familiaId: string | null, nomes: Map<string, string>) {
   const g = await acessar(uid);
-  if (!g) return { conectado: false };
-  const { data: itens, error } = await admin.from('lifeos_itens').select('*')
-    .eq('user_id', uid).eq('gcal_pendente', true).order('updated_at').limit(LOTE);
-  if (error) throw error;
+  if (!g) return { conectado: false, enviados: 0, falhas: 0, restantes: false };
+
+  // 1) itens que DEVEM estar no Google deste usuário
+  const { data: pessoais, error: e1 } = await admin.from('lifeos_itens').select(COLUNAS).eq('user_id', uid).eq('compartilhado', false).limit(5000);
+  if (e1) throw e1;
+  let familia: Item[] = [];
+  if (familiaId) {
+    const { data, error } = await admin.from('lifeos_itens').select(COLUNAS).eq('familia_id', familiaId).eq('compartilhado', true).limit(5000);
+    if (error) throw error;
+    familia = (data ?? []).filter((i: Item) => i.avisar_todos || (i.pessoa_id ? i.pessoa_id === meuMembroId : i.user_id === uid));
+  }
+  const alvo = new Map<string, Item>();
+  for (const i of [...(pessoais ?? []), ...familia]) alvo.set(i.id, i);
+
+  // 2) o que já existe no Google deste usuário
+  const { data: evs, error: e2 } = await admin.from('lifeos_gcal_eventos').select('item_id, gcal_event_id, sincronizado_em').eq('user_id', uid).limit(10000);
+  if (e2) throw e2;
+  type Ev = { item_id: string; gcal_event_id: string | null; sincronizado_em: string | null };
+  const existentes = new Map<string, Ev>(((evs ?? []) as Ev[]).map((e) => [e.item_id, e]));
+
+  // 3) lista de trabalho: novos/alterados + eventos que não deveriam mais estar aqui
+  type Tarefa = { item: Item | null; ev: Ev | undefined; itemId: string };
+  const tarefas: Tarefa[] = [];
+  for (const [id, item] of alvo) {
+    const ev = existentes.get(id);
+    const remover = item.status === 'cancelado' || !item.inicio;
+    if (!ev) { if (!remover) tarefas.push({ item, ev, itemId: id }); continue; }
+    if (!ev.sincronizado_em || new Date(item.updated_at) > new Date(ev.sincronizado_em)) tarefas.push({ item, ev, itemId: id });
+  }
+  for (const [id, ev] of existentes) if (!alvo.has(id)) tarefas.push({ item: null, ev, itemId: id });
+
   let enviados = 0, falhas = 0;
-  for (const i of itens ?? []) {
-    let gid: string | null = i.gcal_event_id;
+  for (const t of tarefas.slice(0, LOTE)) {
+    const { item, ev } = t;
+    let gid: string | null = ev?.gcal_event_id ?? null;
     try {
-      if (i.status === 'cancelado' || !i.inicio) {
+      const remover = !item || item.status === 'cancelado' || !item.inicio;
+      if (remover) {
         if (gid) {
           try { await gcal(g.acesso, 'DELETE', `/calendars/${g.cal}/events/${encodeURIComponent(gid)}`); }
           catch (e) { if (!(e instanceof ErroGoogle && [404, 410].includes(e.status))) throw e; }
         }
-        gid = null;
-      } else if (gid) {
-        try { await gcal(g.acesso, 'PUT', `/calendars/${g.cal}/events/${encodeURIComponent(gid)}`, evento(i)); }
-        catch (e) {
-          if (!(e instanceof ErroGoogle && [404, 410].includes(e.status))) throw e;
-          gid = (await gcal(g.acesso, 'POST', `/calendars/${g.cal}/events`, evento(i))).id;
-        }
+        await admin.from('lifeos_gcal_eventos').delete().eq('item_id', t.itemId).eq('user_id', uid);
       } else {
-        gid = (await gcal(g.acesso, 'POST', `/calendars/${g.cal}/events`, evento(i))).id;
+        const corpo = evento(item, item.pessoa_id ? nomes.get(item.pessoa_id) ?? null : null);
+        if (gid) {
+          try { await gcal(g.acesso, 'PUT', `/calendars/${g.cal}/events/${encodeURIComponent(gid)}`, corpo); }
+          catch (e) {
+            if (!(e instanceof ErroGoogle && [404, 410].includes(e.status))) throw e;
+            gid = (await gcal(g.acesso, 'POST', `/calendars/${g.cal}/events`, corpo)).id;
+          }
+        } else {
+          gid = (await gcal(g.acesso, 'POST', `/calendars/${g.cal}/events`, corpo)).id;
+        }
+        // marca com o updated_at lido: se o item mudar durante o envio, ele volta a ficar pendente
+        await admin.from('lifeos_gcal_eventos').upsert({ item_id: t.itemId, user_id: uid, gcal_event_id: gid, sincronizado_em: item.updated_at });
       }
-      // só marca como sincronizado se o item não mudou enquanto isso
-      await admin.from('lifeos_itens').update({ gcal_event_id: gid, gcal_pendente: false })
-        .eq('id', i.id).eq('updated_at', i.updated_at);
       enviados++;
     } catch (e) {
       falhas++;
-      console.error('sincronizar item', i.id, e);
-      if (gid !== i.gcal_event_id) { // evento criado, mas não deu para marcar: guarda o id para não duplicar
-        await admin.from('lifeos_itens').update({ gcal_event_id: gid }).eq('id', i.id);
+      console.error('sincronizar item', t.itemId, e instanceof ErroGoogle ? e.status : 'erro');
+      if (gid && gid !== (ev?.gcal_event_id ?? null)) { // evento criado, mas não deu para marcar: guarda o id para não duplicar
+        await admin.from('lifeos_gcal_eventos').upsert({ item_id: t.itemId, user_id: uid, gcal_event_id: gid, sincronizado_em: null });
       }
     }
   }
-  return { conectado: true, enviados, falhas, restantes: (itens?.length ?? 0) === LOTE };
+  return { conectado: true, enviados, falhas, restantes: tarefas.length > LOTE };
+}
+
+/** Sincroniza o Google de quem chama e de todos os membros conectados da mesma família. */
+async function sincronizar(uid: string) {
+  const { data: eu } = await admin.from('lifeos_membros').select('id, familia_id').eq('user_id', uid).maybeSingle();
+  type Membro = { id: string | null; user_id: string; apelido?: string; nome?: string };
+  const membros = (eu
+    ? ((await admin.from('lifeos_membros').select('id, user_id, apelido, nome').eq('familia_id', eu.familia_id)).data ?? [])
+    : []) as Membro[];
+  const nomes = new Map<string, string>(membros.map((m) => [m.id as string, (m.apelido || m.nome || '') as string]));
+  const usuarios: Membro[] = eu ? membros.filter((m) => m.user_id) : [{ id: null, user_id: uid }];
+  let euConectado = false, enviados = 0, falhas = 0, restantes = false;
+  for (const m of usuarios) {
+    try {
+      const r = await sincronizarUsuario(m.user_id, m.id, eu?.familia_id ?? null, nomes);
+      if (m.user_id === uid) euConectado = r.conectado;
+      enviados += r.enviados; falhas += r.falhas; restantes ||= r.restantes;
+    } catch (e) {
+      console.error('sincronizar usuário', e instanceof Error ? e.name : 'erro');
+      falhas++;
+    }
+  }
+  return { conectado: euConectado, enviados, falhas, restantes };
 }
 
 async function desconectar(uid: string) {
@@ -251,7 +326,7 @@ Deno.serve(async (req) => {
     if (acao === 'desconectar') return json(req, await desconectar(user.id));
     return json(req, { erro: 'ação desconhecida' }, 400);
   } catch (e) {
-    console.error(e);
-    return json(req, { erro: e instanceof Error ? e.message : 'falha' }, 500);
+    console.error(e instanceof Error ? e.message : 'erro');
+    return json(req, { erro: 'falha' }, 500);
   }
 });
