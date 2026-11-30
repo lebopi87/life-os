@@ -196,10 +196,14 @@ export function abrirRegistro(c) {
     const caixa = folha.querySelector('.sb-anexos');
     const desenhar = () => { caixa.innerHTML = [...anexos, ...novos].map((a, i) => `<div class="sd-pend-arq"><span>${a.tipo === 'application/pdf' ? '📄' : '🖼️'} ${esc(a.nome || `Anexo ${i + 1}`)}</span>${i >= anexos.length ? `<button type="button" class="icone" data-rm="${i - anexos.length}">×</button>` : ''}</div>`).join(''); };
     desenhar();
-    folha.addEventListener('change', async (ev) => {
+    let preparando = Promise.resolve();
+    folha.addEventListener('change', (ev) => {
       if (!ev.target.matches('[data-up]')) return;
-      for (const file of [...ev.target.files]) { try { novos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
-      ev.target.value = ''; desenhar();
+      const files = [...ev.target.files]; ev.target.value = '';
+      preparando = preparando.then(async () => {
+        for (const file of files) { try { novos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
+        desenhar();
+      });
     });
     folha.addEventListener('click', (ev) => {
       const rm = ev.target.closest('[data-rm]'); if (rm) { novos.splice(+rm.dataset.rm, 1); desenhar(); return; }
@@ -210,6 +214,7 @@ export function abrirRegistro(c) {
     });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      await preparando; // não perde anexo escolhido logo antes de salvar
       const avisar = X.folhaEspera('Salvando…');
       try {
         let enviados = [];
@@ -298,14 +303,19 @@ function abrirConvenio(c) {
     <div class="acoes">${c ? '<button type="button" class="perigo" data-f="excluir">Excluir</button>' : '<span></span>'}<button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
     const caixa = folha.querySelector('.sb-anexos');
-    folha.addEventListener('change', async (ev) => {
+    let preparando = Promise.resolve();
+    folha.addEventListener('change', (ev) => {
       if (!ev.target.matches('[data-up]')) return;
-      for (const file of [...ev.target.files].slice(0, 2)) { try { fotos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
-      fotos = fotos.slice(-2); ev.target.value = '';
-      caixa.innerHTML = fotos.map((a) => `<div class="sd-pend-arq">🖼️ ${esc(a.nome)}</div>`).join('');
+      const files = [...ev.target.files].slice(0, 2); ev.target.value = '';
+      preparando = preparando.then(async () => {
+        for (const file of files) { try { fotos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
+        fotos = fotos.slice(-2);
+        caixa.innerHTML = fotos.map((a) => `<div class="sd-pend-arq">🖼️ ${esc(a.nome)}</div>`).join('');
+      });
     });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      await preparando;
       if (!f.operadora.value.trim()) return X.C.toast('Escreva a operadora.');
       const val = (n) => f.elements[n].value.trim() || null;
       const row = { pessoa_id: X.S.pessoaId, operadora: f.operadora.value.trim(), plano: val('plano'), carteirinha_numero: val('carteirinha_numero'), telefone_central: val('telefone_central'), observacoes: val('observacoes') };

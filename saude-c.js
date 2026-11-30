@@ -124,15 +124,19 @@ function abrirVacina(v0) {
     <p class="fsub">A próxima dose vira item na agenda (e no Google Agenda).</p>
     <div class="acoes">${v0 ? '<button type="button" class="perigo" data-f="excluir">Excluir</button>' : '<span></span>'}<button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
-    folha.addEventListener('change', async (ev) => {
+    let preparando = Promise.resolve();
+    folha.addEventListener('change', (ev) => {
       if (!ev.target.matches('[data-up]')) return;
-      fotos = [];
-      for (const file of [...ev.target.files].slice(0, 1)) { try { fotos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
-      ev.target.value = '';
-      folha.querySelector('.sb-anexos').innerHTML = fotos.map((a) => `<div class="sd-pend-arq">🖼️ ${esc(a.nome)}</div>`).join('');
+      const files = [...ev.target.files].slice(0, 1); ev.target.value = '';
+      preparando = preparando.then(async () => {
+        fotos = [];
+        for (const file of files) { try { fotos.push(await X.prepararArquivo(file)); } catch (e) { X.C.toast(e.message); } }
+        folha.querySelector('.sb-anexos').innerHTML = fotos.map((a) => `<div class="sd-pend-arq">🖼️ ${esc(a.nome)}</div>`).join('');
+      });
     });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      await preparando;
       if (!f.vacina.value.trim()) return X.C.toast('Escreva a vacina.');
       const val = (n) => f.elements[n].value.trim() || null;
       const row = { pessoa_id: X.S.pessoaId, vacina: f.vacina.value.trim(), dose: val('dose'), data: val('data'), proxima_dose: val('proxima'),

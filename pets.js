@@ -222,15 +222,21 @@ function telaContatos() {
 const segRadio = (nome, opcoes, atual) => `<div class="seg">${opcoes.map(([v, r]) =>
   `<label><input type="radio" name="${nome}" value="${esc(v)}"${String(atual) === String(v) ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>`;
 const campoArquivos = (id) => `<label class="pilula sd-btn" style="cursor:pointer;margin-top:4px">📎 Anexar foto ou PDF<input type="file" id="${id}" accept="image/*,application/pdf" multiple hidden></label><p class="fsub pt-arqs" data-para="${id}"></p>`;
+/** arquivos escolhidos no formulário; prontos() espera terminar de preparar (salvar antes disso não pode perder anexo) */
 function lerArquivos(folha, id) {
   const sel = [];
+  let fila = Promise.resolve();
   const inp = folha.querySelector(`#${id}`), info = folha.querySelector(`[data-para="${id}"]`);
-  inp.addEventListener('change', async () => {
-    for (const f of inp.files) { try { sel.push(await prepararArquivo(f)); } catch (e) { C.toast(e.message); } }
-    info.textContent = sel.length ? `${sel.length} arquivo(s) para enviar` : '';
+  inp.addEventListener('change', () => {
+    const files = [...inp.files];
     inp.value = '';
+    info.textContent = 'Preparando arquivo…';
+    fila = fila.then(async () => {
+      for (const f of files) { try { sel.push(await prepararArquivo(f)); } catch (e) { C.toast(e.message); } }
+      info.textContent = sel.length ? `${sel.length} arquivo(s) para enviar` : '';
+    });
   });
-  return sel;
+  return { lista: sel, prontos: () => fila.then(() => sel) };
 }
 
 function abrirPet() {
@@ -278,7 +284,8 @@ function abrirAplicacao(base) {
       else if (f.val.value) [qtd, un] = [Number(f.val.value.split('|')[0]), f.val.value.split('|')[1]];
       const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
       try {
-        const comprovante = arqs.length ? await C.loja.pets.enviar(familiaId(), T.petId, 'cuidados', arqs) : [];
+        const lista = await arqs.prontos();
+        const comprovante = lista.length ? await C.loja.pets.enviar(familiaId(), T.petId, 'cuidados', lista) : [];
         const c = await C.loja.pets.salvarCuidado({ pet_id: T.petId, tipo: f.tipo.value, nome, data_aplicada: f.data.value || hoje(),
           validade_qtd: qtd, validade_unidade: qtd ? un : null, observacoes: f.obs.value.trim() || null, comprovante });
         C.fecharFolha();
@@ -361,7 +368,8 @@ function abrirConsulta(c) {
       if (f.retorno.value && f.retorno.value < f.data.value) return C.toast('O retorno é antes da consulta.');
       const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
       try {
-        const novos = arqs.length ? await C.loja.pets.enviar(familiaId(), T.petId, 'consultas', arqs) : [];
+        const lista = await arqs.prontos();
+        const novos = lista.length ? await C.loja.pets.enviar(familiaId(), T.petId, 'consultas', lista) : [];
         const row = { pet_id: T.petId, data: f.data.value, hora: f.hora.value || null, veterinario: f.vet.value.trim() || null, motivo: f.motivo.value.trim() || null,
           orientacoes: f.ori.value.trim() || null, retorno_data: f.retorno.value || null, anexos: [...(c.anexos || []), ...novos] };
         if (!nova) row.id = c.id;
