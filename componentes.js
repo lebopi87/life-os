@@ -1,6 +1,6 @@
 // Life OS — componentes visuais do visual novo (só desenho: nada de dados nem regras aqui).
 
-/** visual novo ligado? (prévia: ?visual=novo; volta com ?visual=antigo) */
+/** visual novo ligado? (padrão; o antigo pelo menu ou ?visual=antigo) */
 export const visualNovo = () => document.documentElement.dataset.visual === 'novo';
 
 // Ícones de linha (24×24, traço fino, cor do texto).

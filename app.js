@@ -404,7 +404,7 @@ function abrirMenu() {
     <p class="menu-email">${esc(email)}</p>
     ${loja.demo ? '' : '<div id="menu-familia"><p class="menu-sub">Família…</p></div>'}
     ${blocoGoogle}
-    <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Voltar ao visual atual' : 'Experimentar o visual novo (prévia)'}</button>
+    <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Usar o visual antigo' : 'Usar o visual novo'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
     const caixaFamilia = folha.querySelector('#menu-familia');
@@ -443,7 +443,7 @@ function abrirMenu() {
       }
       if (op === 'visual') {
         const novo = !visualNovo();
-        try { localStorage.setItem('lifeos:visual', novo ? 'novo' : 'antigo'); } catch { /* ok */ }
+        try { localStorage.setItem('lifeos:visual-escolha', novo ? 'novo' : 'antigo'); } catch { /* ok */ }
         if (novo) document.documentElement.dataset.visual = 'novo'; else delete document.documentElement.dataset.visual;
         fecharFolha(); render();
       }
