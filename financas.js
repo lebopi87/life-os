@@ -18,7 +18,7 @@ function barra(gasto, meta, deveria) {
 }
 const pillRitmo = (m) => `<span class="fpill ${m.situacao === 'acima' ? 'neg' : 'pos'}">${rs(m.diferenca)} ${m.situacao === 'acima' ? 'acima' : 'abaixo'} do ritmo</span>`;
 
-import { anel, cabCard, barraFina } from './componentes.js';
+import { anel, cabCard, barraFina, visualNovo } from './componentes.js';
 
 /** cartão de Finanças no Hoje, visual novo: anel gasto × meta, barra com a marca de "deveria estar". */
 export function cardHojeV2(fin) {
@@ -79,7 +79,9 @@ function abaMes(m) {
   if (!m?.existe) return `<p class="vazio">Ainda não há aba de ${esc(m?.nome || 'este mês')} no Ritmo.</p>`;
   let h = `<section class="fbox">
     <h2>Variável de ${esc(m.nome.toLowerCase())}</h2>
-    <div class="fkpis"><div><small>Gasto</small><b>${rs(m.gasto)}</b></div><div><small>Meta</small><b>${rs(m.meta)}</b></div></div>
+    ${visualNovo() ? `<div class="vh-num" style="margin-bottom:12px">${anel(m.meta > 0 ? (m.gasto / m.meta) * 100 : 0, `${m.meta > 0 ? Math.round((m.gasto / m.meta) * 100) : 0}%`, { sub: 'da meta', alerta: m.gasto > m.meta, tam: 88 })}
+      <div class="fkpis" style="margin:0;flex:1"><div><small>Gasto</small><b>${rs(m.gasto)}</b></div><div><small>Meta</small><b>${rs(m.meta)}</b></div></div></div>`
+    : `<div class="fkpis"><div><small>Gasto</small><b>${rs(m.gasto)}</b></div><div><small>Meta</small><b>${rs(m.meta)}</b></div></div>`}
     ${barra(m.gasto, m.meta, m.deveria)}
     <div class="flinha"><span>Deveria estar em</span><b>${rs(m.deveria)}</b></div>
     <div class="flinha"><span>Situação</span>${pillRitmo(m)}</div>

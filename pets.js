@@ -2,6 +2,7 @@
 // Cuidados, consultas futuras e retornos viram itens da agenda pelos gatilhos do banco (fonte única: o registro do pet).
 import { ymd, deYmd, diffDias } from './nucleo.js';
 import { prepararArquivo } from './saude.js';
+import { visualNovo, sparkline } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara, agendaMudou }
 export function initPets(ctx) {
@@ -129,7 +130,7 @@ function telaResumo() {
       ${retornos.map((c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}"><span>↩️ <b>Retorno ${dataBR(c.retorno_data)}</b> ${esc(c.motivo || '')}</span></button></li>`).join('')}</ul></section>`;
   }
   h += `<section class="fbox"><div class="sd-cab"><h2>Peso</h2><button type="button" class="pilula" data-acao="pt-peso">+ Peso</button></div>
-    ${ult ? `<p class="sd-peso"><b>${num(ult.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(ult.data)}</span></p>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
+    ${ult ? `<div class="v-valor-spark"><p class="sd-peso"><b>${num(ult.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(ult.data)}</span></p>${visualNovo() ? sparkline(T.pesos.map((x) => x.peso_kg), { w: 96, h: 34 }) : ''}</div>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
   return h;
 }
 
@@ -157,7 +158,7 @@ function telaVet() {
     <small>${esc([c.veterinario, c.retorno_data ? `retorno ${dataBR(c.retorno_data)}` : '', (c.anexos || []).length ? `📎 ${(c.anexos || []).length}` : ''].filter(Boolean).join(' · '))}</small></span></button></li>`;
   let h = `<button type="button" class="primario pj-guardei" data-acao="pt-consulta" style="margin-top:14px">🩺 Registrar ou marcar consulta</button>`;
   if (fut.length) h += `<section class="fbox"><h2>Próximas</h2><ul class="pt-lista">${fut.map(linha).join('')}</ul></section>`;
-  h += `<section class="fbox"><h2>Histórico</h2>${pas.length ? `<ul class="pt-lista">${pas.map(linha).join('')}</ul>` : '<p class="vazio">Nenhuma consulta registrada.</p>'}</section>`;
+  h += `<section class="fbox"><h2>Histórico</h2>${pas.length ? `<ul class="pt-lista v-lt">${pas.map(linha).join('')}</ul>` : '<p class="vazio">Nenhuma consulta registrada.</p>'}</section>`;
   return h;
 }
 
@@ -180,7 +181,7 @@ function grafico(pts) {
 function telaPeso() {
   const ult = T.pesos[T.pesos.length - 1];
   let h = `<section class="fbox"><div class="sd-cab"><h2>Peso</h2><button type="button" class="primario" data-acao="pt-peso">+ Peso</button></div>
-    ${ult ? `<p class="sd-peso"><b>${num(ult.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(ult.data)}</span></p>` : '<p class="vazio">Nenhum peso registrado.</p>'}
+    ${ult ? `<div class="v-valor-spark"><p class="sd-peso"><b>${num(ult.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(ult.data)}</span></p>${visualNovo() ? sparkline(T.pesos.map((x) => x.peso_kg), { w: 110, h: 38 }) : ''}</div>` : '<p class="vazio">Nenhum peso registrado.</p>'}
     ${T.pesos.length > 1 ? grafico(T.pesos) : ''}</section>`;
   if (T.pesos.length) {
     h += `<section class="fbox"><h2>Registros</h2><ul class="sd-pesos">${T.pesos.slice().reverse().map((x) => `<li class="sd-res"><span><b>${num(x.peso_kg)} kg</b> <small class="fmuted">${dataBR(x.data)}</small></span>
@@ -307,7 +308,7 @@ async function aplicarHoje(c) {
 function abrirHistorico(c0) {
   const hist = T.cuidados.filter((c) => c.tipo === c0.tipo && c.nome.trim().toLowerCase() === c0.nome.trim().toLowerCase());
   C.abrirFolha(`<div class="alca"></div><h2 style="margin:0 0 6px">${ICONE[c0.tipo]} ${esc(c0.nome)}</h2>
-    <ul class="pt-lista">${hist.map((c) => `<li><div class="pt-linha"><span class="pt-txt"><b>${dataBR(c.data_aplicada)}</b>
+    <ul class="pt-lista v-lt">${hist.map((c) => `<li><div class="pt-linha"><span class="pt-txt"><b>${dataBR(c.data_aplicada)}</b>
       <small>${esc([c.proximo ? `próxima ${dataBR(c.proximo)}` : 'sem repetição', c.observacoes].filter(Boolean).join(' · '))}</small></span>
       ${(c.comprovante || []).map((a, i) => `<button type="button" class="pilula" data-p="abrir" data-id="${esc(c.id)}" data-i="${i}">📎</button>`).join('')}
       <button type="button" class="icone" data-p="rm" data-id="${esc(c.id)}" aria-label="Apagar aplicação">×</button></div></li>`).join('')}</ul>

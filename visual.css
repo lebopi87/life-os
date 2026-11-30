@@ -276,3 +276,179 @@
   .vh-grade { grid-template-columns: 1.25fr 1fr; gap: 0 20px; align-items: start; }
   .vh-grade > .vh-col { min-width: 0; }
 }
+
+/* =====================================================================
+   MÓDULOS (visual novo). Tudo abaixo vale só com a prévia ligada.
+   ===================================================================== */
+:root[data-visual="novo"] {
+  --v-sel: linear-gradient(135deg, var(--v-a1-txt), var(--v-a2-txt));
+}
+/* textos de apoio e campos */
+:root[data-visual="novo"] .fsub,
+:root[data-visual="novo"] .vazio,
+:root[data-visual="novo"] .fmuted,
+:root[data-visual="novo"] .meta,
+:root[data-visual="novo"] .cont { color: var(--v-texto-2); }
+:root[data-visual="novo"] .icone { color: var(--v-texto-2); }
+:root[data-visual="novo"] .icone:active { background: var(--v-campo); }
+:root[data-visual="novo"] .campo input, :root[data-visual="novo"] .campo select, :root[data-visual="novo"] .campo textarea,
+:root[data-visual="novo"] .quando input, :root[data-visual="novo"] .form-conf input, :root[data-visual="novo"] .form-conf select,
+:root[data-visual="novo"] .form-conf textarea, :root[data-visual="novo"] .form-item input:not([type="radio"]), :root[data-visual="novo"] .form-item textarea,
+:root[data-visual="novo"] .texto, :root[data-visual="novo"] .sb-filtro, :root[data-visual="novo"] .sd-linha-sangue select,
+:root[data-visual="novo"] #sd-obs, :root[data-visual="novo"] .pj-visao, :root[data-visual="novo"] .pj-nova-etapa input,
+:root[data-visual="novo"] .pj-linha-tit input, :root[data-visual="novo"] #form-login input, :root[data-visual="novo"] .fnav select {
+  background: var(--v-campo); border: 1px solid transparent; border-radius: var(--v-raio-p); color: var(--v-texto);
+}
+:root[data-visual="novo"] input:focus-visible, :root[data-visual="novo"] select:focus-visible, :root[data-visual="novo"] textarea:focus-visible {
+  outline: 2px solid var(--v-a2); outline-offset: 0; border-color: transparent;
+}
+:root[data-visual="novo"] .campo { color: var(--v-texto-2); font-weight: 500; }
+:root[data-visual="novo"] .primario { border-radius: var(--v-raio-m); font-weight: 600; }
+:root[data-visual="novo"] .perigo { color: var(--v-coral); }
+:root[data-visual="novo"] .ferro { color: var(--v-coral); background: var(--v-coral-bg); border-radius: var(--v-raio-m); }
+:root[data-visual="novo"] .mais { color: var(--v-acento-txt); border: 1px solid var(--v-linha); width: 32px; height: 32px; border-radius: 10px; font-size: 20px; }
+
+/* folhas, véu, aviso */
+:root[data-visual="novo"] .veu.vis { background: rgba(28, 20, 60, .32); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+:root[data-visual="novo"] .folha { background: var(--v-card-solido); border-radius: 26px 26px 0 0; box-shadow: var(--v-sombra-forte); }
+:root[data-visual="novo"] .alca { background: var(--v-linha); }
+:root[data-visual="novo"] .linha-menu { border-top-color: var(--v-linha); font-weight: 500; }
+:root[data-visual="novo"] #toast { background: #1D1B2F; color: #fff; border-radius: var(--v-raio-m); box-shadow: var(--v-sombra-forte); }
+:root[data-visual="novo"] #toast button { color: #C9C2FF; }
+
+/* listas internas dos cartões */
+:root[data-visual="novo"] .sd-lista > li, :root[data-visual="novo"] .pt-lista li, :root[data-visual="novo"] .flinha,
+:root[data-visual="novo"] .fcat, :root[data-visual="novo"] .sb-medico, :root[data-visual="novo"] .pj-etapas li,
+:root[data-visual="novo"] .pt-contatos li, :root[data-visual="novo"] .sd-pesos > li, :root[data-visual="novo"] .fam-linha { border-top-color: var(--v-linha); }
+
+/* linha do tempo com bolinhas (consultas, aportes, cuidados) */
+:root[data-visual="novo"] .v-lt { position: relative; }
+:root[data-visual="novo"] .v-lt > li { position: relative; padding-left: 22px; border-top: 0 !important; }
+:root[data-visual="novo"] .v-lt > li::before { content: ""; position: absolute; left: 2px; top: 17px; width: 10px; height: 10px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--v-a1), var(--v-a2)); box-shadow: 0 0 0 3px var(--v-card-solido); z-index: 1; }
+:root[data-visual="novo"] .v-lt > li::after { content: ""; position: absolute; left: 6.5px; top: 27px; bottom: -17px; width: 1px; background: var(--v-linha); }
+:root[data-visual="novo"] .v-lt > li:last-child::after { display: none; }
+:root[data-visual="novo"] .pj-aportes .v-lt > li::before { background: var(--v-mod-projetos); }
+:root[data-visual="novo"] .pt-lista.v-lt > li::before { background: var(--v-mod-pets); top: 19px; }
+:root[data-visual="novo"] .sd-lista.v-lt > li::before { background: var(--v-mod-saude); }
+
+/* valor grande + sparkline lado a lado */
+.v-valor-spark { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.v-valor-spark .sd-peso { margin: 8px 0 0; }
+
+/* ---------- Agenda: Semana ---------- */
+:root[data-visual="novo"] .dia { background: var(--v-card); border-radius: var(--v-raio); box-shadow: var(--v-sombra); padding: 12px; margin-top: 12px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root[data-visual="novo"] .dia-cab { align-items: center; margin-bottom: 8px; }
+:root[data-visual="novo"] .dsem { color: var(--v-texto-2); font-weight: 500; }
+:root[data-visual="novo"] .dnum { font-weight: 600; }
+:root[data-visual="novo"] .dia.e-hoje .dnum { background: var(--v-sel); color: #fff; padding: 2px 11px; }
+:root[data-visual="novo"] .dia.passado { opacity: .78; }
+:root[data-visual="novo"] .dia.passado .dnum, :root[data-visual="novo"] .dia.passado .dsem { opacity: 1; }
+:root[data-visual="novo"] .navp .pilula { font-weight: 500; }
+
+/* ---------- Agenda: Mês ---------- */
+:root[data-visual="novo"] .grade { background: var(--v-card); border: 0; border-radius: var(--v-raio); box-shadow: var(--v-sombra); padding: 12px 8px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root[data-visual="novo"] .gcab span { color: var(--v-texto-2); font-weight: 500; }
+:root[data-visual="novo"] .gdia { border-radius: 14px; font-weight: 500; }
+:root[data-visual="novo"] .gdia.fora { opacity: .38; }
+:root[data-visual="novo"] .gdia.e-hoje > span:first-child { color: var(--v-acento-txt); box-shadow: inset 0 0 0 2px var(--v-a2); font-weight: 600; }
+:root[data-visual="novo"] .gdia.sel > span:first-child { background: var(--v-sel); color: #fff; box-shadow: 0 6px 14px rgba(91, 80, 240, .3); }
+:root[data-visual="novo"] .p { width: 5px; height: 5px; }
+:root[data-visual="novo"] .p.t-compromisso, :root[data-visual="novo"] .p.t-tarefa, :root[data-visual="novo"] .p.t-consulta { background: var(--v-mod-pessoal); }
+:root[data-visual="novo"] .p.t-saude { background: var(--v-mod-saude); }
+:root[data-visual="novo"] .p.t-projeto { background: var(--v-mod-projetos); }
+:root[data-visual="novo"] .p.t-pets { background: var(--v-mod-pets); }
+:root[data-visual="novo"] .p.t-aniversario { background: var(--v-mod-aniversario); }
+
+/* ---------- Compras ---------- */
+:root[data-visual="novo"] .cp-form { background: var(--v-card-solido); border: 0; border-radius: var(--v-raio); box-shadow: var(--v-sombra-forte); }
+:root[data-visual="novo"] .cp-form input { background: transparent; }
+:root[data-visual="novo"] .cp-secao h3 { color: var(--v-texto-2); }
+:root[data-visual="novo"] .cp-itens li + li { border-top-color: var(--v-linha); }
+:root[data-visual="novo"] .cp-caixa { border-radius: 8px; border-color: var(--v-mod-pets); }
+:root[data-visual="novo"] .cp-itens li.feito .cp-caixa { background-color: var(--v-ciano); border-color: var(--v-ciano); }
+:root[data-visual="novo"] .cp-nome b { color: var(--v-acento-txt); font-weight: 600; }
+:root[data-visual="novo"] .cp-secoes span { border-color: var(--v-linha); border-radius: var(--v-raio-p); }
+:root[data-visual="novo"] .cp-secoes input:checked + span { border-color: transparent; background: var(--v-sel); color: #fff; }
+
+/* ---------- Finanças ---------- */
+:root[data-visual="novo"] .fkpis b { font-weight: 600; font-size: 19px; }
+:root[data-visual="novo"] .fkpis small { color: var(--v-texto-2); }
+:root[data-visual="novo"] .fpill { color: var(--v-verde); background: var(--v-verde-bg); }
+:root[data-visual="novo"] .fpill.neg { color: var(--v-coral); background: var(--v-coral-bg); }
+:root[data-visual="novo"] .neg { color: var(--v-coral); }
+:root[data-visual="novo"] .pos { color: var(--v-verde); }
+:root[data-visual="novo"] .fcat-topo { font-weight: 500; }
+:root[data-visual="novo"] .nota-fin { color: var(--v-texto-2); }
+:root[data-visual="novo"] .fx-nome, :root[data-visual="novo"] .fx-val, :root[data-visual="novo"] .fx-item { stroke: var(--v-card-solido); }
+
+/* ---------- Saúde ---------- */
+:root[data-visual="novo"] .sd-ind-li { align-items: center; }
+:root[data-visual="novo"] .sd-ind-li .titulo { flex: 1; min-width: 0; }
+:root[data-visual="novo"] .sd-ind-li .v-spark { flex: none; }
+:root[data-visual="novo"] .sd-ind-val { flex: none; text-align: right; min-width: 74px; }
+:root[data-visual="novo"] .sd-ind-val b { font-weight: 600; font-size: 16px; }
+:root[data-visual="novo"] .sd-faixa { border-color: var(--v-linha); color: var(--v-texto-2); }
+:root[data-visual="novo"] .sd-faixa.fora { border-color: transparent; color: var(--v-ambar); background: var(--v-ambar-bg); }
+:root[data-visual="novo"] .sd-pend { color: var(--v-ambar); background: var(--v-ambar-bg); }
+:root[data-visual="novo"] .sc-sit.em_dia { color: var(--v-verde); border-color: transparent; background: var(--v-verde-bg); }
+:root[data-visual="novo"] .sc-sit.vence { color: var(--v-ambar); border-color: transparent; background: var(--v-ambar-bg); }
+:root[data-visual="novo"] .sc-sit.atrasado { color: var(--v-coral); border-color: transparent; background: var(--v-coral-bg); }
+:root[data-visual="novo"] .sd-resumo, :root[data-visual="novo"] .sb-posologia { background: var(--v-campo); border-radius: var(--v-raio-p); }
+:root[data-visual="novo"] .sb-hora { background: var(--v-azul-bg); color: var(--v-texto); }
+:root[data-visual="novo"] .sb-dias span { border-color: var(--v-linha); border-radius: var(--v-raio-p); }
+:root[data-visual="novo"] .sb-dias input:checked + span { background: var(--v-sel); border-color: transparent; color: #fff; }
+:root[data-visual="novo"] .sd-g-linha { stroke: url(#v-grad); stroke-width: 2.4; }
+:root[data-visual="novo"] .sd-g-ponto { fill: var(--v-a2); stroke: var(--v-card-solido); }
+:root[data-visual="novo"] .sd-g-ponto.fora { fill: var(--v-coral); }
+:root[data-visual="novo"] .sd-g-faixa { fill: var(--v-verde); fill-opacity: .12; }
+:root[data-visual="novo"] .sd-peso b { font-weight: 600; font-size: 22px; }
+:root[data-visual="novo"] .sd-conf-ind { border-color: var(--v-linha); border-radius: var(--v-raio-m); }
+:root[data-visual="novo"] .sd-obs-ia { color: var(--v-ambar); }
+
+/* ---------- Projetos ---------- */
+:root[data-visual="novo"] .pj-card { padding: 16px; }
+:root[data-visual="novo"] .pj-emoji { width: 44px; height: 44px; display: grid; place-items: center; font-size: 24px; border-radius: 13px; background: var(--v-ambar-bg); }
+:root[data-visual="novo"] .pj-emoji.grande { width: 60px; height: 60px; font-size: 34px; border-radius: 16px; }
+:root[data-visual="novo"] .pj-tit { font-weight: 600; }
+:root[data-visual="novo"] .pj-meta { color: var(--v-texto-2); }
+.pj-v2 { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.pj-v2-din { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pj-v2-din small { font-size: 12.5px; color: var(--v-texto-2); font-variant-numeric: tabular-nums; }
+.pj-aneis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
+.pj-aneis > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pj-aneis small { font-size: 12.5px; color: var(--v-texto-2); }
+:root[data-visual="novo"] .pj-etapas { --cor: var(--v-mod-projetos); }
+:root[data-visual="novo"] .pj-nova-etapa .primario { border-radius: 12px; }
+:root[data-visual="novo"] .pj-total b { font-weight: 600; }
+:root[data-visual="novo"] .pj-aportes b { color: var(--v-verde); }
+:root[data-visual="novo"] .pj-aportes b.neg { color: var(--v-coral); }
+:root[data-visual="novo"] .pj-meta-linha { stroke: var(--v-mod-projetos); }
+:root[data-visual="novo"] .pj-mais { color: var(--v-acento-txt); }
+
+/* ---------- Pets ---------- */
+:root[data-visual="novo"] .pt-avatar { background: var(--v-ciano-bg); box-shadow: 0 0 0 3px var(--v-card-solido), 0 6px 16px rgba(19, 163, 184, .2); }
+:root[data-visual="novo"] .pt-ic { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: var(--v-campo); font-size: 18px; }
+:root[data-visual="novo"] .pt-selo.emdia { color: var(--v-verde); background: var(--v-verde-bg); }
+:root[data-visual="novo"] .pt-selo.vence { color: var(--v-ambar); background: var(--v-ambar-bg); }
+:root[data-visual="novo"] .pt-selo.atrasado { color: var(--v-coral); background: var(--v-coral-bg); }
+:root[data-visual="novo"] .pt-alergia { color: var(--v-coral); }
+:root[data-visual="novo"] .pt-chip span { border-color: var(--v-linha); }
+:root[data-visual="novo"] .pt-chip input:checked + span { background: var(--v-sel); color: #fff; border-color: transparent; }
+
+/* ---------- login ---------- */
+:root[data-visual="novo"] .login .marca h1 { font-weight: 600; }
+:root[data-visual="novo"] .link-senha { color: var(--v-acento-txt); }
+
+/* ---------- desktop: cartões em grade e folhas centralizadas ---------- */
+@media (min-width: 900px) {
+  :root[data-visual="novo"] .pj-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  :root[data-visual="novo"] .folha { border-radius: 26px; margin-bottom: 24px; }
+  :root[data-visual="novo"] .veu { align-items: center; }
+}
+
+/* Finanças: números empilhados ao lado do anel */
+.vh-num .fkpis { grid-template-columns: 1fr; gap: 6px; }
+.vh-num .fkpis b { font-size: 18px; }

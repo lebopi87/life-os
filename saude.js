@@ -3,6 +3,7 @@
 // Regra: a IA só extrai; nada é salvo sem a conferência. A tela só mostra "dentro/fora da faixa do próprio exame".
 // Nada de dado de saúde em console.log.
 
+import { visualNovo, sparkline } from './componentes.js';
 import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB, abrirItemSaude, abrirRegistro } from './saude-b.js';
 import { initSaudeC, carregarC, telaPrevencao, telaVacinas, acaoSaudeC, cardPrevencaoResumo, abrirOutroItem } from './saude-c.js';
 
@@ -114,7 +115,7 @@ const imc = () => { const p = ultimoPeso(), a = S.ficha?.altura_cm; return p && 
 export function cardPesoResumo() {
   const p = ultimoPeso();
   return `<section class="fbox"><div class="sd-cab"><h2>Peso</h2><button type="button" class="pilula" data-acao="sd-peso">+ Peso</button></div>
-    ${p ? `<p class="sd-peso"><b>${num(p.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(p.data)}${S.ficha?.altura_cm ? ` · ${num(S.ficha.altura_cm)} cm · IMC ${imc()}` : ''}</span></p>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
+    ${p ? `<div class="v-valor-spark"><p class="sd-peso"><b>${num(p.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(p.data)}${S.ficha?.altura_cm ? ` · ${num(S.ficha.altura_cm)} cm · IMC ${imc()}` : ''}</span></p>${visualNovo() ? sparkline(S.medidas.map((m) => m.peso_kg), { w: 96, h: 34 }) : ''}</div>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
 }
 function cardMedidas() {
   const p = ultimoPeso();
@@ -496,7 +497,7 @@ function telaIndicadores() {
     }
     const unids = new Set(l.map((x) => x.unidade).filter(Boolean));
     return `<li><button type="button" data-acao="sd-ind" data-nome="${esc(nome)}">
-      <span class="sd-ind-li"><span class="titulo">${esc(nome)}</span><span><b>${ult.valor != null ? num(ult.valor) : esc(ult.valor_texto || '—')}</b> ${esc(ult.unidade || '')} <span class="sd-seta">${seta}</span></span></span>
+      <span class="sd-ind-li"><span class="titulo">${esc(nome)}</span>${visualNovo() ? sparkline(l.filter((x) => x.valor != null && (x.unidade || '') === (ult.unidade || '')).map((x) => x.valor), { w: 70, h: 26 }) : ''}<span class="sd-ind-val"><b>${ult.valor != null ? num(ult.valor) : esc(ult.valor_texto || '—')}</b> ${esc(ult.unidade || '')} <span class="sd-seta">${seta}</span></span></span>
       <span class="meta">${esc([dataBR(ult.data), `${l.length} resultado${l.length > 1 ? 's' : ''}`, unids.size > 1 ? '⚠ unidades diferentes' : ''].filter(Boolean).join(' · '))} ${seloFaixa(faixa(ult.valor, ult.ref_min, ult.ref_max))}</span>
     </button></li>`;
   }).join('') || '<li><p class="vazio">Nada encontrado.</p></li>'}</ul></section>`;

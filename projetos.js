@@ -1,7 +1,7 @@
 // Life OS — Projetos de vida (do casal): sonhos, projetos em andamento, conquistas e visão de futuro.
 // Etapas com data viram tarefa compartilhada na agenda (os gatilhos do banco cuidam disso).
 import { ymd, deYmd, diffDias, montarInicio, interpretar, dataAmigavel } from './nucleo.js';
-import { anel, cabCard, barraFina } from './componentes.js';
+import { anel, cabCard, barraFina, visualNovo } from './componentes.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou, irPara }
 export function initProjetos(ctx) {
@@ -101,10 +101,12 @@ function cardProjeto(p) {
   return `<button type="button" class="pj-card" data-acao="pj-abrir" data-id="${esc(p.id)}">
     <span class="pj-emoji" aria-hidden="true">${esc(p.emoji || '🎯')}</span>
     <span class="pj-info"><span class="pj-tit">${esc(p.titulo)}</span>${meta ? `<span class="pj-meta">${esc(meta)}</span>` : ''}
-      <span class="pj-prog">
+      ${visualNovo() ? `<span class="pj-v2">${anel(g.pctE ?? 0, g.total ? `${g.pctE}%` : '—', { sub: 'etapas', tam: 62, rotulo: g.total ? `${g.feitas} de ${g.total} etapas` : 'sem etapas' })}
+        <span class="pj-v2-din"><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : g.g ? `${brl(g.g)} guardados` : 'Sem valor estimado'}</small>${barraFina(g.pctD ?? 0, { tom: 'ambar' })}</span></span>`
+      : `<span class="pj-prog">
         <span><small>${g.total ? `Etapas ${g.feitas}/${g.total}` : 'Sem etapas'}</small>${barra(g.pctE)}</span>
         <span><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : g.g ? `${brl(g.g)} guardados` : 'Sem valor'}</small>${barra(g.pctD)}</span>
-      </span></span></button>`;
+      </span>`}</span></button>`;
 }
 
 function telaLista(sub) {
@@ -138,7 +140,12 @@ function telaDetalhe(p) {
       <div class="seg fseg pj-estagio" role="group" aria-label="Estágio">${ESTAGIOS.map(([k, r]) =>
         `<button type="button" data-acao="pj-estagio" data-st="${k}" aria-selected="${p.status === k}">${r}</button>`).join('')}</div>
     </section>`;
-  h += `<section class="fbox"><div class="fkpis">
+  if (visualNovo()) {
+    h += `<section class="fbox"><div class="pj-aneis">
+      <div>${anel(g.pctE ?? 0, g.total ? `${g.pctE}%` : '—', { sub: 'etapas', tam: 88 })}<small>${g.total ? `${g.feitas} de ${g.total} concluídas` : 'nenhuma etapa'}</small></div>
+      <div>${anel(g.pctD ?? 0, g.est ? `${Math.round((g.g / g.est) * 100)}%` : '—', { sub: 'dinheiro', tam: 88 })}<small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : `${brl(g.g)} · sem valor estimado`}</small></div>
+    </div></section>`;
+  } else h += `<section class="fbox"><div class="fkpis">
       <div><small>Etapas</small><b>${g.total ? `${g.pctE}%` : '—'}</b><small>${g.total ? `${g.feitas} de ${g.total} concluídas` : 'nenhuma etapa'}</small>${barra(g.pctE)}</div>
       <div><small>Dinheiro</small><b>${g.est ? `${Math.round((g.g / g.est) * 100)}%` : brl(g.g)}</b><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : 'sem valor estimado'}</small>${barra(g.pctD)}</div>
     </div></section>`;
@@ -154,7 +161,7 @@ function telaDetalhe(p) {
     <p class="pj-total"><b>${brl(g.g)}</b>${g.est ? ` <span class="fmuted">de ${brl(g.est)}</span>` : ''}</p>
     <button type="button" class="primario pj-guardei" data-acao="pj-guardar">💰 Guardei R$…</button>
     ${ap.length > 1 ? graficoAportes(ap, g.est) : ''}
-    ${ap.length ? `<details class="pj-aportes"${ap.length <= 4 ? ' open' : ''}><summary>Registros (${ap.length})</summary><ul>${ap.slice().reverse().map((a) => `<li>
+    ${ap.length ? `<details class="pj-aportes"${ap.length <= 4 ? ' open' : ''}><summary>Registros (${ap.length})</summary><ul class="v-lt">${ap.slice().reverse().map((a) => `<li>
       <span><b class="${a.valor < 0 ? 'neg' : ''}">${a.valor < 0 ? '−' : '+'}${brl(Math.abs(a.valor))}</b> <small class="fmuted">${dataBR(a.data)}${quemFoi(a.quem) ? ` · ${esc(quemFoi(a.quem))}` : ''}${a.observacao ? ` · ${esc(a.observacao)}` : ''}</small></span>
       <button type="button" class="icone" data-acao="pj-aporte-rm" data-id="${esc(a.id)}" aria-label="Apagar registro">×</button></li>`).join('')}</ul></details>` : ''}
   </section>`;

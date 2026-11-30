@@ -595,3 +595,7 @@ div.pt-linha { padding: 8px 0; }
 .pt-check > span:last-child { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--texto); font-size: 15px; }
 .pt-check input { width: 20px; height: 20px; accent-color: var(--primaria); }
 .pt-txt b .pt-selo { margin-left: 6px; vertical-align: 1px; }
+
+/* campos em duas colunas não estouram o cartão */
+.duas > * { min-width: 0; }
+.duas .campo input, .duas .campo select { width: 100%; min-width: 0; }

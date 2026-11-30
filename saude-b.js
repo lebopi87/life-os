@@ -82,7 +82,7 @@ export function telaConsultas() {
       ${S.medicos.length ? `<select id="sb-filtro-medico" class="sb-filtro" aria-label="Filtrar por médico"><option value="">Todos os médicos</option>
         ${S.medicos.map((m) => `<option value="${esc(m.id)}"${filtro === m.id ? ' selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : ''}</section>
     <section class="fbox"><h2>Próximas</h2>${proximas.length ? `<ul class="sd-lista">${proximas.map(linha).join('')}</ul>` : '<p class="vazio">Nenhuma consulta marcada.</p>'}</section>
-    <section class="fbox"><h2>Histórico</h2>${passadas.length ? `<ul class="sd-lista">${passadas.map(linha).join('')}</ul>` : '<p class="vazio">Nada ainda.</p>'}</section>`;
+    <section class="fbox"><h2>Histórico</h2>${passadas.length ? `<ul class="sd-lista v-lt">${passadas.map(linha).join('')}</ul>` : '<p class="vazio">Nada ainda.</p>'}</section>`;
 }
 
 function opcoesMedico(sel) {
