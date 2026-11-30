@@ -247,7 +247,7 @@ function telaExames() {
 }
 
 /** Foto do celular → JPEG de até ~1600 px (economiza o 1 GB do plano). PDF segue como está. */
-async function prepararArquivo(file) {
+export async function prepararArquivo(file) {
   if (file.type === 'application/pdf') {
     if (file.size > LIMITE) throw new Error(`${file.name}: PDF maior que 10 MB.`);
     return { nome: file.name, tipo: 'application/pdf', blob: file };

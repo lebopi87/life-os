@@ -6,6 +6,7 @@ import {
 import { criarLoja } from './dados.js';
 import { cardHoje, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
+import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
 import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje } from './compras.js';
 import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje } from './projetos.js';
 
@@ -75,8 +76,8 @@ function linhaItem({ item, dia }, { mostrarData = false } = {}) {
   if (item.lembrete_min != null) partes.push('🔔');
   const atrasado = !f && dia && dia < hojeY() && item.recorrencia === 'nenhuma';
   const saude = item.origem_modulo === 'saude';
-  const proj = item.origem_modulo === 'projetos';
-  return `<li class="item t-${item.tipo}${saude ? ' t-saude' : ''}${proj ? ' t-projeto' : ''}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
+  const proj = item.origem_modulo === 'projetos', petsIt = item.origem_modulo === 'pets';
+  return `<li class="item t-${item.tipo}${saude ? ' t-saude' : ''}${proj ? ' t-projeto' : ''}${petsIt ? ' t-pets' : ''}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
     <button class="check" type="button" data-acao="alternar" data-id="${esc(item.id)}" data-dia="${dia || ''}"
       aria-pressed="${f}" aria-label="${f ? 'Desmarcar' : 'Marcar como feito'}: ${esc(item.titulo)}"></button>
     <button class="corpo" type="button" data-acao="editar" data-id="${esc(item.id)}">
@@ -181,7 +182,7 @@ function telaMes() {
     const d = somaDias(ini, k), dy = ymd(d);
     if (k === 35 && d.getMonth() !== m) break; // não mostra uma 6ª linha vazia
     const ls = porDia[dy] || [];
-    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${l.item.origem_modulo === 'saude' ? ' t-saude' : l.item.origem_modulo === 'projetos' ? ' t-projeto' : ''}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
+    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${l.item.origem_modulo === 'saude' ? ' t-saude' : l.item.origem_modulo === 'projetos' ? ' t-projeto' : l.item.origem_modulo === 'pets' ? ' t-pets' : ''}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
     html += `<button type="button" class="gdia${d.getMonth() !== m ? ' fora' : ''}${dy === h ? ' e-hoje' : ''}${dy === st.diaSel ? ' sel' : ''}"
       data-acao="sel-dia" data-dia="${dy}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${ls.length} itens"><span>${d.getDate()}</span><span class="pontos">${pontos}</span></button>`;
   }
@@ -210,7 +211,8 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['compras', 'Compras'], ['projetos', 'Projetos'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+      ${[['hoje', '☀️', 'Hoje'], ['agenda', '📅', 'Agenda'], ['compras', '🛒', 'Compras'], ['projetos', '🎯', 'Projetos'], ['financas', '💰', 'Finanças'], ['saude', '❤️', 'Saúde'], ['pets', '🐾', 'Pets']]
+        .map(([k, i, r]) => `<button type="button" data-acao="aba" data-aba="${k}"><span class="aba-ic" aria-hidden="true">${i}</span><span class="aba-rot">${r}</span></button>`).join('')}
     </nav>
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
 }
@@ -221,7 +223,7 @@ function render() {
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
   document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
-    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : telaMes();
+    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : st.tela === 'pets' ? telaPets() : telaMes();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === (['semana', 'mes'].includes(st.tela) ? 'agenda' : st.tela) ? 'page' : 'false'));
 }
 
@@ -313,6 +315,7 @@ async function alternar(id, dia) {
   const estava = feito(item, dia);
   // concluir uma consulta = registrar a consulta (o registro marca o item como feito)
   if (!estava && item.origem_modulo === 'saude' && item.origem_tipo === 'consulta') return irParaSaude(item, { registrar: true });
+  if (!estava && item.origem_modulo === 'pets' && item.origem_tipo === 'pet_cuidado') return abrirNoPet(item, { aplicar: true });
   const k = chave(id, dia);
   const aplicar = (marcado) => {
     if (rec) marcado ? st.feitos.add(k) : st.feitos.delete(k);
@@ -566,6 +569,7 @@ document.addEventListener('click', (ev) => {
   if (acao.startsWith('sd-') || acao.startsWith('sb-')) return acaoSaude(acao, b);
   if (acao.startsWith('pj-')) return acaoProjetos(acao, b);
   if (acao.startsWith('cp-')) return acaoCompras(acao, b);
+  if (acao.startsWith('pt-')) return acaoPets(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
     case 'aba': {
@@ -576,6 +580,7 @@ document.addEventListener('click', (ev) => {
       if (aba === 'saude') carregarSaude();
       if (aba === 'projetos') carregarProjetos();
       if (aba === 'compras') carregarCompras();
+      if (aba === 'pets') carregarPets();
       break;
     }
     case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
@@ -587,6 +592,7 @@ document.addEventListener('click', (ev) => {
       const it = st.itens.find((i) => i.id === id);
       if (it?.origem_modulo === 'saude') irParaSaude(it);
       else if (it?.origem_modulo === 'projetos') abrirNoProjeto(it);
+      else if (it?.origem_modulo === 'pets') abrirNoPet(it);
       else abrirItem({ id });
       break;
     }
@@ -615,7 +621,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); if (st.tela === 'pets') carregarPets(); }
 });
 
 // ---------- login ----------
@@ -695,6 +701,7 @@ async function iniciarApp() {
   if (st.tela === 'saude') carregarSaude();
   carregarProjetos(); // também alimenta o cartão do Hoje
   iniciarCompras(); // lista + tempo real
+  if (st.tela === 'pets') carregarPets();
 }
 
 async function iniciar() {
@@ -707,6 +714,8 @@ async function iniciar() {
   }
   initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc,
     agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
+  initPets({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
+    agendaMudou: () => { carregar(); agendarSync(0); } });
   initCompras({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara });
   initProjetos({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
     agendaMudou: () => { carregar(); agendarSync(0); } });

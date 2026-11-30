@@ -28,6 +28,7 @@ async function lojaSupabase() {
     saude: saudeSupabase(sb),
     projetos: projetosSupabase(sb),
     compras: comprasSupabase(sb),
+    pets: petsSupabase(sb),
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
       if (error) {
@@ -122,6 +123,7 @@ function lojaDemo() {
     saude: saudeDemoInst,
     projetos: projetosDemo(itens, novo),
     compras: comprasDemo(),
+    pets: petsDemo(itens, novo),
     async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
@@ -666,6 +668,127 @@ function comprasDemo() {
     async excluir(cid) { itens.splice(itens.findIndex((i) => i.id === cid), 1); },
     async limparComprados() { for (let k = itens.length - 1; k >= 0; k--) if (itens[k].comprado) itens.splice(k, 1); },
     assinar() { return () => {}; },
+  };
+}
+
+// ---------- Pets (da família) ----------
+// Arquivos no bucket "saude": {familia}/pets/{pet}/{pasta}/{lote}/NN.ext. Lembretes na agenda pelos gatilhos do banco.
+function petsSupabase(sb) {
+  const T = { pets: 'lifeos_pets', cuidados: 'lifeos_pets_cuidados', consultas: 'lifeos_pets_consultas', peso: 'lifeos_pets_peso', contatos: 'lifeos_pets_contatos' };
+  const salvar = async (t, row) => ok(await (row.id ? sb.from(t).update(row).eq('id', row.id) : sb.from(t).insert(row)).select().single());
+  const remover = async (caminhos) => { const l = caminhos.filter(Boolean); if (l.length) ok(await sb.storage.from('saude').remove(l)); };
+  const arquivos = (lista, campo) => lista.flatMap((x) => (x[campo] || []).map((a) => a.caminho));
+  return {
+    async listar() {
+      const [p, c] = await Promise.all([sb.from(T.pets).select('*').order('created_at'), sb.from(T.contatos).select('*').order('nome')]);
+      return { pets: ok(p), contatos: ok(c) };
+    },
+    async dados(petId) {
+      const [c, v, p] = await Promise.all([
+        sb.from(T.cuidados).select('*').eq('pet_id', petId).order('data_aplicada', { ascending: false }).order('created_at', { ascending: false }),
+        sb.from(T.consultas).select('*').eq('pet_id', petId).order('data', { ascending: false }),
+        sb.from(T.peso).select('*').eq('pet_id', petId).order('data'),
+      ]);
+      return { cuidados: ok(c), consultas: ok(v), pesos: ok(p) };
+    },
+    /** de qual pet é um item da agenda */
+    async petDe(origemTipo, origemId) {
+      const t = origemTipo === 'pet_cuidado' ? T.cuidados : T.consultas;
+      return ok(await sb.from(t).select('pet_id').eq('id', origemId).maybeSingle())?.pet_id || null;
+    },
+    salvarPet: (r) => salvar(T.pets, r),
+    async excluirPet(pet) {
+      const [c, v] = await Promise.all([sb.from(T.cuidados).select('comprovante').eq('pet_id', pet.id), sb.from(T.consultas).select('anexos').eq('pet_id', pet.id)]);
+      await remover([pet.foto, ...arquivos(ok(c), 'comprovante'), ...arquivos(ok(v), 'anexos')]);
+      ok(await sb.from(T.pets).delete().eq('id', pet.id));
+    },
+    salvarCuidado: (r) => salvar(T.cuidados, r),
+    async excluirCuidado(c) { await remover(arquivos([c], 'comprovante')); ok(await sb.from(T.cuidados).delete().eq('id', c.id)); },
+    salvarConsulta: (r) => salvar(T.consultas, r),
+    async excluirConsulta(c) { await remover(arquivos([c], 'anexos')); ok(await sb.from(T.consultas).delete().eq('id', c.id)); },
+    salvarPeso: (r) => salvar(T.peso, r),
+    async excluirPeso(id) { ok(await sb.from(T.peso).delete().eq('id', id)); },
+    salvarContato: (r) => salvar(T.contatos, r),
+    async excluirContato(id) { ok(await sb.from(T.contatos).delete().eq('id', id)); },
+    async enviar(familiaId, petId, pasta, lista) {
+      const lote = crypto.randomUUID(), out = [];
+      for (let i = 0; i < lista.length; i++) {
+        const a = lista[i];
+        const ext = a.tipo === 'application/pdf' ? 'pdf' : (a.tipo.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const caminho = `${familiaId}/pets/${petId}/${pasta}/${lote}/${String(i + 1).padStart(2, '0')}.${ext}`;
+        ok(await sb.storage.from('saude').upload(caminho, a.blob, { contentType: a.tipo, upsert: false }));
+        out.push({ caminho, nome: a.nome, tipo: a.tipo, tamanho: a.blob.size });
+      }
+      return out;
+    },
+    remover,
+    async link(caminho) { return ok(await sb.storage.from('saude').createSignedUrl(caminho, 600)).signedUrl; },
+  };
+}
+
+function petsDemo(itensAgenda, novoItem) {
+  const hojeD = new Date(), d = (n) => ymd(somaDias(hojeD, n));
+  let seq = 0; const id = () => `pt-${++seq}`;
+  const pets = [{ id: 'pet1', nome: 'Thor', especie: 'Cachorro', raca: 'Golden retriever', nascimento: '2021-03-10', alergias: 'Frango', racao: 'Premier adulto, 300 g/dia', observacoes: null, foto: null },
+    { id: 'pet2', nome: 'Mia', especie: 'Gata', raca: 'SRD', nascimento: '2023-08-01', alergias: null, racao: null, observacoes: null, foto: null }];
+  const mes = (base, n) => { const x = new Date(`${base}T12:00:00`); x.setMonth(x.getMonth() + n); return ymd(x); };
+  const prox = (x) => (x.validade_qtd ? (x.validade_unidade === 'meses' ? mes(x.data_aplicada, x.validade_qtd) : ymd(somaDias(new Date(`${x.data_aplicada}T12:00:00`), x.validade_qtd))) : null);
+  const cuid = (pet, tipo, nome, data, q, u) => { const c = { id: id(), pet_id: pet, tipo, nome, data_aplicada: data, validade_qtd: q, validade_unidade: u, observacoes: null, comprovante: [], created_at: data }; c.proximo = prox(c); return c; };
+  const cuidados = [cuid('pet1', 'vacina', 'V10', d(-360), 12, 'meses'), cuid('pet1', 'vacina', 'Antirrábica', d(-200), 12, 'meses'),
+    cuid('pet1', 'vermifugo', 'Drontal', d(-95), 90, 'dias'), cuid('pet1', 'antipulgas', 'Bravecto', d(-60), 3, 'meses'), cuid('pet2', 'vacina', 'V4', d(-30), 12, 'meses')];
+  const consultas = [{ id: id(), pet_id: 'pet1', data: d(-60), hora: null, veterinario: 'Dra. Ana (Clínica Patas)', motivo: 'Coceira na orelha', orientacoes: 'Limpar 2x por dia por 10 dias.', anexos: [], retorno_data: d(12) }];
+  const pesos = [['pet1', -300, 30.2], ['pet1', -180, 31.5], ['pet1', -60, 32.4], ['pet1', -5, 31.8], ['pet2', -30, 3.9]].map(([p, n, v]) => ({ id: id(), pet_id: p, data: d(n), peso_kg: v }));
+  const contatos = [{ id: id(), nome: 'Clínica Patas', tipo: 'veterinario', telefone: '(11) 3333-4444', whatsapp: true, endereco: 'Rua das Flores, 100, São Paulo' },
+    { id: id(), nome: 'Hospital Vet 24h', tipo: 'clinica_24h', telefone: '(11) 5555-6666', whatsapp: false, endereco: 'Av. Paulista, 1000, São Paulo' }];
+  // imita os gatilhos: um lembrete por produto (a aplicação mais recente), consulta futura e retorno
+  const sync = () => {
+    for (let k = itensAgenda.length - 1; k >= 0; k--) if (itensAgenda[k].origem_modulo === 'pets') itensAgenda.splice(k, 1);
+    const ult = new Map();
+    for (const c of [...cuidados].sort((a, b) => a.data_aplicada.localeCompare(b.data_aplicada))) ult.set(`${c.pet_id}|${c.tipo}|${c.nome.toLowerCase()}`, c);
+    const base = { origem_modulo: 'pets', compartilhado: true, avisar_todos: true };
+    for (const c of ult.values()) if (c.proximo) {
+      const pet = pets.find((p) => p.id === c.pet_id);
+      itensAgenda.push(novoItem({ ...base, titulo: `🐾 ${pet.nome}: ${c.nome} vence`, inicio: montarInicio(c.proximo, null), dia_inteiro: true, origem_tipo: 'pet_cuidado', origem_id: c.id }));
+    }
+    for (const c of consultas) {
+      const pet = pets.find((p) => p.id === c.pet_id);
+      if (c.retorno_data) itensAgenda.push(novoItem({ ...base, titulo: `🐾 Retorno no veterinário: ${pet.nome}`, inicio: montarInicio(c.retorno_data, null), dia_inteiro: true, origem_tipo: 'pet_retorno', origem_id: c.id }));
+      if (c.data > ymd(new Date())) itensAgenda.push(novoItem({ ...base, titulo: `🐾 Veterinário: ${pet.nome}${c.motivo ? ` – ${c.motivo}` : ''}`, tipo: 'compromisso', inicio: montarInicio(c.data, c.hora), dia_inteiro: !c.hora, origem_tipo: 'pet_consulta', origem_id: c.id }));
+    }
+  };
+  sync();
+  const lista = { pets, cuidados, consultas, pesos, contatos };
+  const salvar = (nome, row, extra) => {
+    const l = lista[nome]; let x = row.id && l.find((y) => y.id === row.id);
+    if (x) Object.assign(x, row); else { x = { ...row, id: id() }; l.push(x); }
+    extra?.(x); sync(); return { ...x };
+  };
+  const tirar = (nome, xid) => { const l = lista[nome]; l.splice(l.findIndex((y) => y.id === xid), 1); sync(); };
+  const copia = (l) => l.map((x) => ({ ...x }));
+  return {
+    async listar() { return { pets: copia(pets), contatos: copia(contatos) }; },
+    async dados(p) {
+      return { cuidados: copia(cuidados.filter((c) => c.pet_id === p)).sort((a, b) => b.data_aplicada.localeCompare(a.data_aplicada)),
+        consultas: copia(consultas.filter((c) => c.pet_id === p)).sort((a, b) => b.data.localeCompare(a.data)),
+        pesos: copia(pesos.filter((c) => c.pet_id === p)).sort((a, b) => a.data.localeCompare(b.data)) };
+    },
+    async petDe(tipo, oid) { return (tipo === 'pet_cuidado' ? cuidados : consultas).find((x) => x.id === oid)?.pet_id || null; },
+    async salvarPet(r) { return salvar('pets', r); },
+    async excluirPet(p) {
+      for (const k of ['cuidados', 'consultas', 'pesos']) for (let i = lista[k].length - 1; i >= 0; i--) if (lista[k][i].pet_id === p.id) lista[k].splice(i, 1);
+      tirar('pets', p.id);
+    },
+    async salvarCuidado(r) { return salvar('cuidados', { comprovante: [], created_at: new Date().toISOString(), ...r }, (x) => { x.proximo = prox(x); }); },
+    async excluirCuidado(c) { tirar('cuidados', c.id); },
+    async salvarConsulta(r) { return salvar('consultas', { anexos: [], ...r }); },
+    async excluirConsulta(c) { tirar('consultas', c.id); },
+    async salvarPeso(r) { return salvar('pesos', r); },
+    async excluirPeso(pid) { tirar('pesos', pid); },
+    async salvarContato(r) { return salvar('contatos', r); },
+    async excluirContato(cid) { tirar('contatos', cid); },
+    async enviar(f, p, pasta, l) { return l.map((a, i) => ({ caminho: `demo/${pasta}/${i}`, nome: a.nome, tipo: a.tipo, tamanho: a.blob.size })); },
+    async remover() {},
+    async link() { return null; },
   };
 }
 
