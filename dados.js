@@ -27,6 +27,7 @@ async function lojaSupabase() {
     async membros() { return ok(await sb.from('lifeos_membros').select('id, familia_id, nome, apelido, email, user_id').order('created_at')); },
     saude: saudeSupabase(sb),
     projetos: projetosSupabase(sb),
+    compras: comprasSupabase(sb),
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
       if (error) {
@@ -120,6 +121,7 @@ function lojaDemo() {
     async pedirLinkSenha() {},
     saude: saudeDemoInst,
     projetos: projetosDemo(itens, novo),
+    compras: comprasDemo(),
     async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
@@ -607,6 +609,63 @@ function projetosDemo(itensAgenda, novoItem) {
       if (v) Object.assign(v, { texto, revisado_em: ymd(new Date()) }); else { v = { id: id(), horizonte, texto, revisado_em: ymd(new Date()) }; visao.push(v); }
       return { ...v };
     },
+  };
+}
+
+// ---------- Lista de compras (da família, em tempo real) ----------
+function comprasSupabase(sb) {
+  return {
+    async listar() {
+      const [l, m] = await Promise.all([
+        sb.from('lifeos_compras').select('*').order('created_at'),
+        sb.from('lifeos_compras_memoria').select('nome_norm, nome, secao, vezes, secao_manual').order('vezes', { ascending: false }).limit(1000),
+      ]);
+      return { itens: ok(l), memoria: ok(m) };
+    },
+    async adicionar(rows) { return ok(await sb.from('lifeos_compras').insert(rows).select()); },
+    async atualizar(id, patch) { return ok(await sb.from('lifeos_compras').update(patch).eq('id', id).select().single()); },
+    async excluir(id) { ok(await sb.from('lifeos_compras').delete().eq('id', id)); },
+    async limparComprados() { ok(await sb.from('lifeos_compras').delete().eq('comprado', true)); },
+    /** avisa quando a lista muda em qualquer celular da família (o RLS filtra) */
+    assinar(fn) {
+      const canal = sb.channel('lifeos-compras')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'lifeos_compras' }, () => fn())
+        .subscribe();
+      return () => sb.removeChannel(canal);
+    },
+  };
+}
+
+function comprasDemo() {
+  let seq = 0;
+  const id = () => `c-${++seq}`;
+  const n = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const it = (nome, secao, quantidade = null, comprado = false) => ({ id: id(), nome, nome_norm: n(nome), secao, quantidade, comprado, comprado_em: comprado ? new Date().toISOString() : null, adicionado_por: 'u2', created_at: new Date().toISOString() });
+  const itens = [it('Banana', 'hortifruti', '1 dz'), it('Tomate', 'hortifruti'), it('Pão francês', 'padaria', '6'), it('Leite', 'frios', '2 L'),
+    it('Arroz', 'mercearia', '5 kg'), it('Detergente', 'limpeza'), it('Café', 'mercearia', null, true)];
+  const memoria = [['Leite', 'frios', 14], ['Pão francês', 'padaria', 12], ['Banana', 'hortifruti', 10], ['Ovos', 'hortifruti', 9], ['Café', 'mercearia', 8],
+    ['Iogurte', 'frios', 7], ['Tomate', 'hortifruti', 6], ['Papel higiênico', 'higiene', 5], ['Arroz', 'mercearia', 4], ['Queijo mussarela', 'frios', 4],
+    ['Sabão em pó', 'limpeza', 3], ['Cerveja', 'bebidas', 3], ['Detergente', 'limpeza', 2], ['Frango', 'acougue', 2]]
+    .map(([nome, secao, vezes]) => ({ nome, nome_norm: n(nome), secao, vezes, secao_manual: false }));
+  const lembrar = (r) => { if (!memoria.some((m) => m.nome_norm === r.nome_norm)) memoria.push({ nome: r.nome, nome_norm: r.nome_norm, secao: r.secao, vezes: 0, secao_manual: false }); };
+  return {
+    async listar() { return { itens: itens.map((x) => ({ ...x })), memoria: memoria.map((x) => ({ ...x })) }; },
+    async adicionar(rows) {
+      return rows.map((r) => {
+        if (itens.some((x) => !x.comprado && x.nome_norm === r.nome_norm)) { const e = new Error('duplicado'); e.code = '23505'; throw e; }
+        const x = { ...it(r.nome, r.secao, r.quantidade), nome_norm: r.nome_norm }; itens.push(x); lembrar(x); return { ...x };
+      });
+    },
+    async atualizar(cid, patch) {
+      const x = itens.find((i) => i.id === cid);
+      if ('comprado' in patch && patch.comprado !== x.comprado) { const m = memoria.find((y) => y.nome_norm === x.nome_norm); if (m) m.vezes += patch.comprado ? 1 : -1; }
+      if (patch.secao && patch.secao !== x.secao) { const m = memoria.find((y) => y.nome_norm === x.nome_norm); if (m) Object.assign(m, { secao: patch.secao, secao_manual: true }); }
+      Object.assign(x, patch); if ('comprado' in patch) x.comprado_em = patch.comprado ? new Date().toISOString() : null;
+      return { ...x };
+    },
+    async excluir(cid) { itens.splice(itens.findIndex((i) => i.id === cid), 1); },
+    async limparComprados() { for (let k = itens.length - 1; k >= 0; k--) if (itens[k].comprado) itens.splice(k, 1); },
+    assinar() { return () => {}; },
   };
 }
 

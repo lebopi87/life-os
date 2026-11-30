@@ -509,3 +509,39 @@ body[data-tela="projetos"] .fab { display: none; }
 .pilula.perigo { color: var(--perigo); }
 .pj-visao { width: 100%; border: 1px solid var(--linha); background: var(--fundo); border-radius: 10px; padding: 10px 12px; resize: vertical; color: var(--texto); line-height: 1.45; }
 .pj-hoje { margin-top: 0; }
+
+/* Agenda (Semana | Mês) */
+.seg-agenda { margin: 2px 0 12px; }
+
+/* Lista de compras */
+body[data-tela="compras"] .fab { display: none; }
+.cp-form { position: sticky; top: calc(env(safe-area-inset-top) + 6px); z-index: 3; display: flex; gap: 8px; margin-top: 4px;
+  padding: 6px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); }
+.cp-form input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 8px; font-size: 17px; outline: none; }
+.cp-form .primario { width: 48px; padding: 0; font-size: 24px; border-radius: 10px; }
+.cp-sug { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 2px 0; }
+.cp-sug small { width: 100%; color: var(--texto-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.cp-secao { margin-top: 16px; }
+.cp-secao h3 { margin: 0 0 6px 2px; }
+.cp-secao .sd-cab h3 { margin: 0; }
+.cp-secao .sd-cab { margin-bottom: 6px; }
+.cp-itens { list-style: none; margin: 0; padding: 0; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
+.cp-itens li { display: flex; align-items: center; min-height: 52px; }
+.cp-itens li + li { border-top: 1px solid var(--linha); }
+.cp-toque { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; padding: 12px 4px 12px 14px; text-align: left; font-size: 17px; color: var(--texto); }
+.cp-caixa { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--tarefa); transition: background .18s; }
+.cp-itens li.feito .cp-caixa { background: var(--tarefa) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/15px no-repeat; }
+.cp-itens li.feito .cp-nome { text-decoration: line-through; color: var(--texto-2); }
+.cp-nome b { font-weight: 650; color: var(--primaria); }
+.cp-ed { color: var(--texto-2); flex: none; }
+.cp-comprados .cp-itens { opacity: .8; }
+.cp-vazio { margin-top: 16px; }
+.cp-secoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cp-secoes input { position: absolute; opacity: 0; pointer-events: none; }
+.cp-secoes span { display: block; padding: 9px 10px; border: 1px solid var(--linha); border-radius: 10px; font-size: 14px; color: var(--texto); }
+.cp-secoes input:checked + span { border-color: var(--primaria); background: var(--primaria-suave); font-weight: 600; }
+.cp-secoes input:focus-visible + span { outline: 2px solid var(--primaria); }
+.cp-hoje { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; margin: 0 0 18px; padding: 12px 14px;
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); color: var(--texto); }
+.cp-hoje-ic { font-size: 26px; }
+.cp-hoje small { color: var(--texto-2); font-size: 13px; }

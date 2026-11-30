@@ -6,6 +6,7 @@ import {
 import { criarLoja } from './dados.js';
 import { cardHoje, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
+import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje } from './compras.js';
 import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje } from './projetos.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
@@ -122,6 +123,7 @@ function telaHoje() {
   html += deHoje.length ? lista(deHoje) : `<p class="vazio">Nada marcado para hoje. Aproveite.</p>`;
   html += `</section>`;
 
+  html += cardComprasHoje();
   html += cardProjetoHoje();
   html += cardHoje(st.fin);
 
@@ -151,7 +153,7 @@ function telaSemana() {
     ? `${ini.getDate()} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`
     : `${ini.getDate()} ${MESES_CURTOS[ini.getMonth()]} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`;
   const linhas = doIntervalo(ymd(ini), ymd(fim));
-  let html = cabecalho(titulo, 'Semana', navPeriodo('semana'));
+  let html = cabecalho(titulo, 'Agenda', navPeriodo('semana')) + segAgenda('semana');
   const h = hojeY();
   for (let k = 0; k < 7; k++) {
     const d = somaDias(ini, k), dy = ymd(d);
@@ -173,7 +175,7 @@ function telaMes() {
   const porDia = {};
   for (const l of linhas) (porDia[l.dia] ||= []).push(l);
   const h = hojeY();
-  let html = cabecalho(`${MESES[m]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`, 'Mês', navPeriodo('mes'));
+  let html = cabecalho(`${MESES[m]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`, 'Agenda', navPeriodo('mes')) + segAgenda('mes');
   html += `<div class="grade" role="grid"><div class="gcab">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => `<span>${d[0].toUpperCase()}</span>`).join('')}</div><div class="gdias">`;
   for (let k = 0; k < 42; k++) {
     const d = somaDias(ini, k), dy = ymd(d);
@@ -192,6 +194,10 @@ function telaMes() {
   return html;
 }
 
+function segAgenda(atual) {
+  return `<div class="seg fseg seg-agenda" role="tablist">${[['semana', 'Semana'], ['mes', 'Mês']].map(([k, r]) =>
+    `<button type="button" role="tab" data-acao="aba" data-aba="${k}" aria-selected="${atual === k}">${r}</button>`).join('')}</div>`;
+}
 function navPeriodo(qual) {
   return `<div class="navp"><button type="button" class="icone" data-acao="${qual}-ant" aria-label="Anterior">‹</button>
     <button type="button" class="pilula" data-acao="${qual}-hoje">Hoje</button>
@@ -204,7 +210,7 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['projetos', 'Projetos'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+      ${[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['compras', 'Compras'], ['projetos', 'Projetos'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
     </nav>
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
 }
@@ -215,8 +221,8 @@ function render() {
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
   document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
-    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : telaMes();
-  document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === st.tela ? 'page' : 'false'));
+    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : telaMes();
+  document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === (['semana', 'mes'].includes(st.tela) ? 'agenda' : st.tela) ? 'page' : 'false'));
 }
 
 async function carregar() {
@@ -559,14 +565,19 @@ document.addEventListener('click', (ev) => {
   const { acao, id, dia, aba } = b.dataset;
   if (acao.startsWith('sd-') || acao.startsWith('sb-')) return acaoSaude(acao, b);
   if (acao.startsWith('pj-')) return acaoProjetos(acao, b);
+  if (acao.startsWith('cp-')) return acaoCompras(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
-    case 'aba':
-      st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0);
+    case 'aba': {
+      const destino = aba === 'agenda' ? lembrar('agenda-vista', 'semana') : aba;
+      if (['semana', 'mes'].includes(destino)) guardar('agenda-vista', destino);
+      st.tela = destino; guardar('tela', destino); render(); window.scrollTo(0, 0);
       if (aba === 'financas') carregarRitmo();
       if (aba === 'saude') carregarSaude();
       if (aba === 'projetos') carregarProjetos();
+      if (aba === 'compras') carregarCompras();
       break;
+    }
     case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
     case 'fin-sub': st.fin.sub = b.dataset.sub; render(); break;
     case 'fin-atualizar': carregarRitmo(); break;
@@ -604,7 +615,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); }
 });
 
 // ---------- login ----------
@@ -683,6 +694,7 @@ async function iniciarApp() {
   carregarRitmo();
   if (st.tela === 'saude') carregarSaude();
   carregarProjetos(); // também alimenta o cartão do Hoje
+  iniciarCompras(); // lista + tempo real
 }
 
 async function iniciar() {
@@ -695,6 +707,7 @@ async function iniciar() {
   }
   initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc,
     agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
+  initCompras({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara });
   initProjetos({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
     agendaMudou: () => { carregar(); agendarSync(0); } });
   loja.aoSair(() => telaLogin());
