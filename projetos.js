@@ -1,6 +1,7 @@
 // Life OS — Projetos de vida (do casal): sonhos, projetos em andamento, conquistas e visão de futuro.
 // Etapas com data viram tarefa compartilhada na agenda (os gatilhos do banco cuidam disso).
 import { ymd, deYmd, diffDias, montarInicio, interpretar, dataAmigavel } from './nucleo.js';
+import { anel, cabCard, barraFina } from './componentes.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou, irPara }
 export function initProjetos(ctx) {
@@ -210,6 +211,22 @@ export function cardProjetoHoje() {
       <span class="pj-meta">${e ? `Próxima etapa: ${esc(e.titulo)}${e.data ? ` · ${esc(quando(e))}` : ''}` : 'Sem etapas pendentes'}</span>
       <span class="pj-prog"><span><small>${g.total ? `Etapas ${g.feitas}/${g.total}` : 'Sem etapas'}</small>${barra(g.pctE)}</span>
         <span><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : `${brl(g.g)} guardados`}</small>${barra(g.pctD)}</span></span></span></button></section>`;
+}
+
+/** cartão do Hoje no visual novo: anel com o progresso das etapas, barra do dinheiro */
+export function cardProjetoHojeV2() {
+  if (!P.carregou) return '';
+  const p = P.projetos.filter((x) => x.status === 'em_andamento')
+    .sort((a, b) => PRIO[a.prioridade] - PRIO[b.prioridade] || String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')))[0];
+  if (!p) return '';
+  const e = proximaEtapa(p.id), g = progresso(p);
+  return `<section class="v-card">${cabCard('alvo', 'ambar', 'Projeto em foco')}
+    <button type="button" class="vh-card-botao" data-acao="pj-ir" data-id="${esc(p.id)}" style="border:0;background:none;padding:0">
+      <span class="vh-num">${anel(g.pctE ?? 0, g.total ? `${g.pctE}%` : '—', { sub: 'etapas', rotulo: g.total ? `${g.feitas} de ${g.total} etapas` : 'sem etapas' })}
+        <span class="vh-num-txt"><b style="font-size:16px;font-weight:600">${esc(p.emoji || '🎯')} ${esc(p.titulo)}</b>
+          <span class="vh-sub">${e ? `Próxima: ${esc(e.titulo)}${e.data ? ` · ${esc(quando(e))}` : ''}` : 'Sem etapas pendentes'}</span></span></span>
+      <span class="vh-dupla"><span><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : `${brl(g.g)} guardados`}</small>${barraFina(g.pctD ?? 0, { tom: 'ambar' })}</span>
+        <span><small>${esc(prazoTxt(p) || 'sem prazo')}</small></span></span></button></section>`;
 }
 
 // ---------- folhas (formulários) ----------

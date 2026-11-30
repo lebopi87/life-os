@@ -4,11 +4,12 @@ import {
   DIAS_CURTOS, DIAS_LONGOS, MESES, MESES_CURTOS, ROTULO_TIPO, ROTULO_REC,
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
-import { cardHoje, telaFinancas } from './financas.js';
+import { visualNovo, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
+import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
-import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje } from './compras.js';
-import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje } from './projetos.js';
+import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje, cardComprasHojeV2 } from './compras.js';
+import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje, cardProjetoHojeV2 } from './projetos.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
@@ -107,6 +108,7 @@ function rotinaHoje() {
 }
 
 function telaHoje() {
+  if (visualNovo()) return telaHojeV2();
   const agora = new Date();
   const h = hojeY();
   const deHoje = doDia(h);
@@ -145,6 +147,55 @@ function telaHoje() {
     </details>`;
   }
   return html;
+}
+
+/** Hoje no visual novo: faixa da semana, anel do dia, cartões em grade. Só desenho. */
+function telaHojeV2() {
+  const agora = new Date();
+  const h = hojeY();
+  const deHoje = doDia(h);
+  const atrasados = st.itens
+    .filter((i) => i.inicio && i.recorrencia === 'nenhuma' && i.status === 'pendente' && ymd(new Date(i.inicio)) < h)
+    .map((item) => ({ item, dia: ymd(new Date(item.inicio)) })).sort(ordenar);
+  const semData = st.itens.filter((i) => !i.inicio && i.status === 'pendente').map((item) => ({ item, dia: null })).sort(ordenar);
+  const feitosHoje = deHoje.filter((l) => feito(l.item, l.dia)).length;
+  const pendentes = deHoje.filter((l) => !feito(l.item, l.dia));
+  const proximo = pendentes.find((l) => l.item.inicio && !l.item.dia_inteiro && new Date(l.item.inicio) >= agora);
+  const ini = inicioSemana(agora);
+  const dias = [...Array(7)].map((_, k) => {
+    const d = somaDias(ini, k), dy = ymd(d);
+    return { dia: dy, sem: DIAS_CURTOS[d.getDay()], num: d.getDate(), hoje: dy === h, passado: dy < h, itens: doDia(dy).length };
+  });
+  const hora = agora.getHours();
+  const eu = st.membros.find((m) => m.user_id && m.user_id === st.sessao?.user?.id);
+  const ola = `${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${eu ? `, ${eu.apelido || eu.nome}` : ''}`;
+
+  let html = `<header class="topo"><div><p class="vh-ola">${esc(ola)}</p><h1>${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}</h1></div>
+    <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
+  html += faixaSemana(dias);
+
+  const pct = deHoje.length ? (feitosHoje / deHoje.length) * 100 : 0;
+  const resumo = !deHoje.length ? 'Nada marcado para hoje' : pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'pendente' : 'pendentes'}` : 'Tudo feito ✓';
+  let col1 = `<section class="v-card">${cabCard('calendario', 'azul', 'Hoje', { mais: 'data-acao="novo"', maisRotulo: 'Novo item' })}
+    <div class="vh-resumo">${anel(pct, deHoje.length ? `${feitosHoje}/${deHoje.length}` : '—', { sub: 'feitos', rotulo: `${feitosHoje} de ${deHoje.length} feitos` })}
+      <div class="vh-resumo-txt"><b>${resumo}</b><span>${deHoje.length ? 'Toque no círculo para marcar como feito' : 'Aproveite.'}</span>
+      ${proximo ? `<span class="vh-prox">${icone('relogio')}${hm(new Date(proximo.item.inicio))} · ${esc(proximo.item.titulo)}</span>` : ''}</div></div>
+    ${deHoje.length ? lista(deHoje) : ''}</section>`;
+  if (atrasados.length || semData.length) {
+    col1 += `<section class="v-card">${cabCard('alerta', 'coral', 'Pendências', { extra: `<span class="cont">${atrasados.length + semData.length}</span>` })}
+      ${atrasados.length ? `<h3>Atrasados</h3>${lista(atrasados, { mostrarData: true })}` : ''}
+      ${semData.length ? `<h3>Sem data</h3>${lista(semData)}` : ''}</section>`;
+  }
+  let col2 = cardHojeV2(st.fin) + cardComprasHojeV2() + cardProjetoHojeV2();
+  const rot = rotinaHoje();
+  if (rot) {
+    const n = rot.itens.filter((i) => i.feito).length;
+    col2 += `<details class="rotina" data-memoria="rotina-aberta"${lembrar('rotina-aberta', false) ? ' open' : ''}>
+      <summary><span>Rotina · ${esc(rot.nome)}</span><span class="cont">${n}/${rot.itens.length}</span></summary>
+      <ul class="rot">${rot.itens.map((i) => `<li class="${i.feito ? 'feito' : ''}"><span class="hora">${esc(i.hora || '')}</span><span>${esc(i.titulo)}</span></li>`).join('')}</ul>
+      <p class="nota">Lido do compasso · marque por lá</p></details>`;
+  }
+  return html + `<div class="vh-grade"><div class="vh-col">${col1}</div><div class="vh-col">${col2}</div></div>`;
 }
 
 function telaSemana() {
@@ -211,10 +262,11 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', '☀️', 'Hoje'], ['agenda', '📅', 'Agenda'], ['compras', '🛒', 'Compras'], ['projetos', '🎯', 'Projetos'], ['financas', '💰', 'Finanças'], ['saude', '❤️', 'Saúde'], ['pets', '🐾', 'Pets']]
-        .map(([k, i, r]) => `<button type="button" data-acao="aba" data-aba="${k}"><span class="aba-ic" aria-hidden="true">${i}</span><span class="aba-rot">${r}</span></button>`).join('')}
+      ${[['hoje', '☀️', 'sol', 'Hoje'], ['agenda', '📅', 'calendario', 'Agenda'], ['compras', '🛒', 'carrinho', 'Compras'], ['projetos', '🎯', 'alvo', 'Projetos'],
+        ['financas', '💰', 'carteira', 'Finanças'], ['saude', '❤️', 'coracao', 'Saúde'], ['pets', '🐾', 'pata', 'Pets']]
+        .map(([k, i, svg, r]) => `<button type="button" data-acao="aba" data-aba="${k}"><span class="aba-ic" aria-hidden="true">${i}</span>${icone(svg, 'aba-svg')}<span class="aba-rot">${r}</span></button>`).join('')}
     </nav>
-    ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
+    ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}${DEFS}`;
 }
 
 function render() {
@@ -352,6 +404,7 @@ function abrirMenu() {
     <p class="menu-email">${esc(email)}</p>
     ${loja.demo ? '' : '<div id="menu-familia"><p class="menu-sub">Família…</p></div>'}
     ${blocoGoogle}
+    <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Voltar ao visual atual' : 'Experimentar o visual novo (prévia)'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
     const caixaFamilia = folha.querySelector('#menu-familia');
@@ -387,6 +440,12 @@ function abrirMenu() {
         fecharFolha();
         try { st.google = await loja.google('desconectar'); toast('Google Agenda desconectado'); }
         catch { toast('Não consegui desconectar. Tente de novo.'); }
+      }
+      if (op === 'visual') {
+        const novo = !visualNovo();
+        try { localStorage.setItem('lifeos:visual', novo ? 'novo' : 'antigo'); } catch { /* ok */ }
+        if (novo) document.documentElement.dataset.visual = 'novo'; else delete document.documentElement.dataset.visual;
+        fecharFolha(); render();
       }
       if (op === 'recarregar') { fecharFolha(); await carregar(); agendarSync(0); toast('Atualizado'); }
       if (op === 'sair') { fecharFolha(); await loja.sair(); if (!demo) telaLogin(); }

@@ -18,6 +18,28 @@ function barra(gasto, meta, deveria) {
 }
 const pillRitmo = (m) => `<span class="fpill ${m.situacao === 'acima' ? 'neg' : 'pos'}">${rs(m.diferenca)} ${m.situacao === 'acima' ? 'acima' : 'abaixo'} do ritmo</span>`;
 
+import { anel, cabCard, barraFina } from './componentes.js';
+
+/** cartão de Finanças no Hoje, visual novo: anel gasto × meta, barra com a marca de "deveria estar". */
+export function cardHojeV2(fin) {
+  if (!fin || fin.semAcesso) return '';
+  const m = fin.dados?.mes;
+  let corpo;
+  if (fin.erro && !m) corpo = `<p class="vh-sub">${esc(fin.erro)}</p>`;
+  else if (!m) corpo = '<p class="vh-sub">Buscando no Ritmo…</p>';
+  else if (!m.existe) corpo = `<p class="vh-sub">Ainda não há aba de ${esc(m.nome)} no Ritmo.</p>`;
+  else {
+    const pct = m.meta > 0 ? (m.gasto / m.meta) * 100 : 0, acima = m.situacao === 'acima';
+    corpo = `<div class="vh-num">${anel(pct, `${Math.round(pct)}%`, { sub: 'da meta', alerta: m.gasto > m.meta, rotulo: `${Math.round(pct)}% da meta gastos` })}
+      <div class="vh-num-txt"><span class="grande">${rs0(m.gasto)} <small>/ ${rs0(m.meta)}</small></span>
+        <span class="vh-selo ${acima ? 'neg' : 'pos'}">${rs(m.diferenca)} ${acima ? 'acima' : 'abaixo'} do ritmo</span></div></div>
+      <div style="margin-top:12px">${barraFina(pct, { marca: m.meta > 0 ? (m.deveria / m.meta) * 100 : null, tom: m.gasto > m.meta ? 'coral' : '' })}</div>
+      <p class="vh-sub" style="margin:6px 0 0">A marca na barra é onde o gasto deveria estar hoje.</p>`;
+  }
+  return `<section><button type="button" class="v-card vh-card-botao" data-acao="abrir-fin" aria-label="Abrir finanças">
+    ${cabCard('carteira', 'verde', `Variável de ${esc(mesCurto(m?.nome) || 'mês')}`, { extra: '<span class="v-link">Ritmo ›</span>' })}${corpo}</button></section>`;
+}
+
 // ---------- card compacto da tela Hoje ----------
 export function cardHoje(fin) {
   if (!fin || fin.semAcesso) return '';

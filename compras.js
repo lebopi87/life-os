@@ -1,5 +1,6 @@
 // Life OS — Lista de compras da família: adicionar rápido, lista por seção, tempo real entre os celulares.
 import { SECOES, normalizar, secaoPorDicionario, lerItem, lerLista } from './compras-nucleo.js';
+import { cabCard } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara }
 const K = { carregou: false, erro: null, itens: [], memoria: [], sair: null, timer: null };
@@ -80,6 +81,16 @@ export function cardComprasHoje() {
   const p = pendentes();
   return `<button type="button" class="cp-hoje" data-acao="cp-abrir"><span class="cp-hoje-ic" aria-hidden="true">🛒</span>
     <span><b>Compras</b> <span class="fmuted">· ${contTxt()}</span><br><small>${p.length ? esc(p.slice(0, 5).map((i) => i.nome).join(', ') + (p.length > 5 ? '…' : '')) : 'Toque para adicionar'}</small></span></button>`;
+}
+
+/** cartão de Compras no Hoje, visual novo */
+export function cardComprasHojeV2() {
+  if (!K.carregou) return '';
+  const p = pendentes();
+  return `<section class="v-card">${cabCard('carrinho', 'ciano', 'Compras', { mais: 'data-acao="cp-abrir"', maisRotulo: 'Adicionar à lista' })}
+    <button type="button" class="vh-card-botao" data-acao="cp-abrir" style="border:0;background:none;padding:0">
+      <span class="vh-compras"><span class="grande">${p.length}</span><span class="vh-sub">${p.length === 1 ? 'item na lista' : 'itens na lista'}</span></span>
+      <p class="vh-mini-lista">${p.length ? esc(p.slice(0, 6).map((i) => i.nome).join(' · ') + (p.length > 6 ? ' …' : '')) : 'Lista vazia. Toque para adicionar.'}</p></button></section>`;
 }
 
 // ---------- adicionar ----------

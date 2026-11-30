@@ -14,7 +14,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="visual.css">
+  <script>/* prévia do visual novo: ?visual=novo liga, ?visual=antigo desliga (fica lembrado neste aparelho) */
+    try { var v = new URLSearchParams(location.search).get('visual'); if (v) localStorage.setItem('lifeos:visual', v);
+      if (localStorage.getItem('lifeos:visual') === 'novo') document.documentElement.dataset.visual = 'novo'; } catch (e) {}</script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
