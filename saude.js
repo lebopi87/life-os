@@ -3,7 +3,7 @@
 // Regra: a IA só extrai; nada é salvo sem a conferência. A tela só mostra "dentro/fora da faixa do próprio exame".
 // Nada de dado de saúde em console.log.
 
-import { visualNovo, sparkline } from './componentes.js';
+import { visualNovo, sparkline, icone } from './componentes.js';
 import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB, abrirItemSaude, abrirRegistro } from './saude-b.js';
 import { initSaudeC, carregarC, telaPrevencao, telaVacinas, acaoSaudeC, cardPrevencaoResumo, abrirOutroItem } from './saude-c.js';
 
@@ -235,9 +235,9 @@ function abrirItem(cat, item) {
 function telaExames() {
   let h = `<section class="fbox sd-novo"><h2>Novo exame</h2>
     <p class="fsub" style="margin:0 0 10px">Sangue, imagem, laudos e bioimpedância. Foto (várias páginas viram um exame só) ou PDF; a IA lê e você confere antes de salvar.</p>
-    <div class="duas"><button type="button" class="primario" data-acao="sd-foto">📷 Foto</button>
-    <button type="button" class="pilula sd-btn" data-acao="sd-arq">📄 PDF ou imagem</button></div>
-    ${S.inds.length || S.medidas.length ? '<button type="button" class="pilula sd-btn" data-acao="sd-sub" data-sub="indicadores" style="margin-top:8px;width:100%">📈 Evolução dos indicadores</button>' : ''}</section>`;
+    <div class="duas"><button type="button" class="primario" data-acao="sd-foto">${icone('camera')} Foto</button>
+    <button type="button" class="pilula sd-btn" data-acao="sd-arq">${icone('documento')} PDF ou imagem</button></div>
+    ${S.inds.length || S.medidas.length ? '<button type="button" class="pilula sd-btn" data-acao="sd-sub" data-sub="indicadores" style="margin-top:8px;width:100%">' + icone('evolucao') + ' Evolução dos indicadores</button>' : ''}</section>`;
   if (!S.exames.length) return `${h}<p class="vazio" style="margin-top:14px">Nenhum exame ainda.</p>`;
   h += `<section class="fbox"><h2>Exames <span class="cont">${S.exames.length}</span></h2><ul class="sd-lista">${S.exames.map((e) => `
     <li><button type="button" data-acao="sd-exame" data-id="${esc(e.id)}">
@@ -276,7 +276,7 @@ function abrirPendentes() {
     <p class="fsub" style="margin:0 0 10px">Tudo aqui vira <b>um</b> exame. Adicione as outras páginas, se houver.</p>
     <ul class="sd-lista">${S.pendentes.map((a, i) => `<li class="sd-pend-arq"><span>${a.tipo === 'application/pdf' ? '📄' : '🖼️'} ${esc(a.nome)} <small>${tam(a.blob.size)}</small></span>
       <button type="button" class="icone" data-p="rm" data-i="${i}" aria-label="Remover">×</button></li>`).join('')}</ul>
-    <div class="duas" style="margin-top:10px"><button type="button" class="pilula sd-btn" data-p="foto">📷 + Foto</button><button type="button" class="pilula sd-btn" data-p="arq">📄 + Arquivo</button></div>
+    <div class="duas" style="margin-top:10px"><button type="button" class="pilula sd-btn" data-p="foto">${icone('camera')} Mais uma foto</button><button type="button" class="pilula sd-btn" data-p="arq">${icone('documento')} Mais um arquivo</button></div>
     <div class="acoes"><button type="button" class="pilula" data-p="manual">Enviar e preencher à mão</button>
     <button type="button" class="primario" data-p="ia"${S.pendentes.length ? '' : ' disabled'}>Ler com IA</button></div>`, (folha) => {
     folha.addEventListener('click', (ev) => {

@@ -166,11 +166,8 @@ function telaHojeV2() {
     const d = somaDias(ini, k), dy = ymd(d);
     return { dia: dy, sem: DIAS_CURTOS[d.getDay()], num: d.getDate(), hoje: dy === h, passado: dy < h, itens: doDia(dy).length };
   });
-  const hora = agora.getHours();
-  const eu = st.membros.find((m) => m.user_id && m.user_id === st.sessao?.user?.id);
-  const ola = `${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}${eu ? `, ${eu.apelido || eu.nome}` : ''}`;
 
-  let html = `<header class="topo"><div><p class="vh-ola">${esc(ola)}</p><h1>${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}</h1></div>
+  let html = `<header class="topo"><div><h1>${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}</h1></div>
     <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
   html += faixaSemana(dias);
 
@@ -178,7 +175,7 @@ function telaHojeV2() {
   const resumo = !deHoje.length ? 'Nada marcado para hoje' : pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'pendente' : 'pendentes'}` : 'Tudo feito ✓';
   let col1 = `<section class="v-card">${cabCard('calendario', 'azul', 'Hoje', { mais: 'data-acao="novo"', maisRotulo: 'Novo item' })}
     <div class="vh-resumo">${anel(pct, deHoje.length ? `${feitosHoje}/${deHoje.length}` : '—', { sub: 'feitos', rotulo: `${feitosHoje} de ${deHoje.length} feitos` })}
-      <div class="vh-resumo-txt"><b>${resumo}</b><span>${deHoje.length ? 'Toque no círculo para marcar como feito' : 'Aproveite.'}</span>
+      <div class="vh-resumo-txt"><b>${resumo}</b>${deHoje.length ? '' : '<span>Aproveite.</span>'}
       ${proximo ? `<span class="vh-prox">${icone('relogio')}${hm(new Date(proximo.item.inicio))} · ${esc(proximo.item.titulo)}</span>` : ''}</div></div>
     ${deHoje.length ? lista(deHoje) : ''}</section>`;
   if (atrasados.length || semData.length) {

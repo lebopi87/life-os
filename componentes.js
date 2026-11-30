@@ -19,6 +19,21 @@ const P = {
   repetir: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>',
   mais_h: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
   seta: '<path d="m9 6 6 6-6 6"/>',
+  seringa: '<path d="m18 2.5 3.5 3.5M16 4.5 19.5 8M6.6 14l3.4 3.4"/><path d="M18 6 9 15l-3.2.6.6-3.2 9-9"/><path d="m6 18-3.5 3.5"/>',
+  capsula: '<rect x="2.8" y="8.3" width="18.4" height="7.4" rx="3.7" transform="rotate(-45 12 12)"/><path d="m8.6 8.6 6.8 6.8"/>',
+  escudo: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/>',
+  curativo: '<rect x="2.6" y="8.2" width="18.8" height="7.6" rx="3.8" transform="rotate(-45 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M10.6 13.4h.01M13.4 10.6h.01"/>',
+  balanca: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 9.8a5.6 5.6 0 0 1 8 0l-2.2 2.4h-3.6Z"/>',
+  estetoscopio: '<path d="M5 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M9.5 12.5V15a4.5 4.5 0 0 0 9 0v-2.3"/><circle cx="18.5" cy="10.5" r="2.1"/>',
+  telefone: '<path d="M5.2 3.8h3.3l1.6 4.1-2.1 1.4a11.4 11.4 0 0 0 6.7 6.7l1.4-2.1 4.1 1.6v3.3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3.2 6a2 2 0 0 1 2-2.2Z"/>',
+  mensagem: '<path d="M4 19.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H8.2Z"/>',
+  local: '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"/><circle cx="12" cy="12.5" r="3.3"/>',
+  documento: '<path d="M7 3h6.5L18 7.5V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M13 3v5h5M8.5 13h7M8.5 16.5h5"/>',
+  clipe: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 4.7 4.7l-7.9 7.9a1.7 1.7 0 0 1-2.4-2.4l7.2-7.2"/>',
+  moedas: '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  evolucao: '<path d="M4 19.5h16"/><path d="m5.5 15 4-4.2 3 3 6-6.3"/><path d="M14.8 7.5h3.7v3.7"/>',
+  pessoa: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.2a7 7 0 0 1 14 0"/>',
 };
 export const icone = (nome, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[nome] || ''}</svg>`;
 /** ícone dentro do quadradinho claro arredondado; tom: azul, verde, coral, ciano, violeta, ambar */

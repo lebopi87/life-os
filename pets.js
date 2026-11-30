@@ -2,7 +2,7 @@
 // Cuidados, consultas futuras e retornos viram itens da agenda pelos gatilhos do banco (fonte única: o registro do pet).
 import { ymd, deYmd, diffDias } from './nucleo.js';
 import { prepararArquivo } from './saude.js';
-import { visualNovo, sparkline } from './componentes.js';
+import { visualNovo, sparkline, icone } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara, agendaMudou }
 export function initPets(ctx) {
@@ -19,7 +19,7 @@ const num = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 
 const lerNum = (s) => { const n = Number(String(s || '').trim().replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && String(s).trim() ? n : null; };
 const SUBS = [['resumo', 'Resumo'], ['cuidados', 'Cuidados'], ['vet', 'Veterinário'], ['peso', 'Peso'], ['ficha', 'Ficha'], ['contatos', 'Contatos']];
 const TIPOS = [['vacina', '💉', 'Vacina'], ['vermifugo', '🪱', 'Vermífugo'], ['antipulgas', '🛡️', 'Antipulgas'], ['outro', '🩹', 'Outro']];
-const ICONE = Object.fromEntries(TIPOS.map(([k, e]) => [k, e]));
+const ICONE = { vacina: icone('seringa'), vermifugo: icone('capsula'), antipulgas: icone('escudo'), outro: icone('curativo') };
 const TIPOS_CONTATO = [['veterinario', 'Veterinário'], ['clinica_24h', 'Clínica 24h'], ['pet_shop', 'Pet shop'], ['banho_tosa', 'Banho e tosa'], ['outro', 'Outro']];
 const ROT_CONTATO = Object.fromEntries(TIPOS_CONTATO);
 const VALIDADES = [[30, 'dias', '30 dias'], [90, 'dias', '90 dias'], [3, 'meses', '3 meses'], [6, 'meses', '6 meses'], [12, 'meses', '1 ano']];
@@ -120,14 +120,14 @@ function telaResumo() {
   let h = `<section class="fbox pt-cab">${avatar(p, true)}<div><h2 class="pj-titulo">${esc(p.nome)}</h2>
     <p class="fsub" style="margin:0">${esc([p.especie, p.raca, idade(p.nascimento)].filter(Boolean).join(' · ') || 'Complete a ficha')}</p>
     ${p.alergias ? `<p class="pt-alergia">⚠ Alergia: ${esc(p.alergias)}</p>` : ''}</div></section>`;
-  h += `<div class="pt-rapidos"><button type="button" class="pilula sd-btn" data-acao="pt-aplicar">💉 Aplicação</button>
-    <button type="button" class="pilula sd-btn" data-acao="pt-peso">⚖️ Peso</button><button type="button" class="pilula sd-btn" data-acao="pt-consulta">🩺 Consulta</button></div>`;
+  h += `<div class="pt-rapidos"><button type="button" class="pilula sd-btn" data-acao="pt-aplicar">${icone('seringa')} Aplicação</button>
+    <button type="button" class="pilula sd-btn" data-acao="pt-peso">${icone('balanca')} Peso</button><button type="button" class="pilula sd-btn" data-acao="pt-consulta">${icone('estetoscopio')} Consulta</button></div>`;
   h += `<section class="fbox"><div class="sd-cab"><h2>Cuidados</h2><button type="button" class="pilula" data-acao="pt-sub" data-sub="cuidados">Ver tudo</button></div>
     ${sit.length ? `<ul class="pt-lista">${sit.slice(0, 5).map(linhaCuidado).join('')}</ul>` : '<p class="vazio">Nenhuma vacina, vermífugo ou antipulgas registrado.</p>'}</section>`;
   if (futuras.length || retornos.length) {
     h += `<section class="fbox"><h2>Veterinário</h2><ul class="pt-lista">
-      ${futuras.map((c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}"><span>🩺 <b>${dataBR(c.data)}${c.hora ? ` · ${c.hora.slice(0, 5)}` : ''}</b> ${esc(c.motivo || 'Consulta')}</span></button></li>`).join('')}
-      ${retornos.map((c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}"><span>↩️ <b>Retorno ${dataBR(c.retorno_data)}</b> ${esc(c.motivo || '')}</span></button></li>`).join('')}</ul></section>`;
+      ${futuras.map((c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}"><span>${icone('estetoscopio')} <b>${dataBR(c.data)}${c.hora ? ` · ${c.hora.slice(0, 5)}` : ''}</b> ${esc(c.motivo || 'Consulta')}</span></button></li>`).join('')}
+      ${retornos.map((c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}"><span>${icone('repetir')} <b>Retorno ${dataBR(c.retorno_data)}</b> ${esc(c.motivo || '')}</span></button></li>`).join('')}</ul></section>`;
   }
   h += `<section class="fbox"><div class="sd-cab"><h2>Peso</h2><button type="button" class="pilula" data-acao="pt-peso">+ Peso</button></div>
     ${ult ? `<div class="v-valor-spark"><p class="sd-peso"><b>${num(ult.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(ult.data)}</span></p>${visualNovo() ? sparkline(T.pesos.map((x) => x.peso_kg), { w: 96, h: 34 }) : ''}</div>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
@@ -141,11 +141,11 @@ const linhaCuidado = (s) => `<li><button type="button" class="pt-linha" data-aca
 
 function telaCuidados() {
   const sit = situacoes();
-  let h = `<button type="button" class="primario pj-guardei" data-acao="pt-aplicar" style="margin-top:14px">💉 Registrar aplicação</button>`;
+  let h = `<button type="button" class="primario pj-guardei" data-acao="pt-aplicar" style="margin-top:14px">${icone('seringa')} Registrar aplicação</button>`;
   if (!sit.length) return `${h}<p class="vazio" style="margin-top:14px">Registre a última vacina, vermífugo ou antipulgas: o app avisa na agenda quando vencer.</p>`;
   for (const [k, e, r] of TIPOS) {
     const l = sit.filter((s) => s.c.tipo === k);
-    if (l.length) h += `<section class="fbox"><h2>${e} ${r}</h2><ul class="pt-lista">${l.map(linhaCuidado).join('')}</ul></section>`;
+    if (l.length) h += `<section class="fbox"><h2>${ICONE[k]} ${r}</h2><ul class="pt-lista">${l.map(linhaCuidado).join('')}</ul></section>`;
   }
   return `${h}<p class="fsub">Toque num item para ver o histórico. "Aplicar hoje" registra a mesma aplicação com a data de hoje e agenda a próxima.</p>`;
 }
@@ -156,7 +156,7 @@ function telaVet() {
   const linha = (c) => `<li><button type="button" class="pt-linha" data-acao="pt-ver-consulta" data-id="${esc(c.id)}">
     <span class="pt-txt"><b>${dataBR(c.data)}${c.hora ? ` · ${c.hora.slice(0, 5)}` : ''} · ${esc(c.motivo || 'Consulta')}</b>
     <small>${esc([c.veterinario, c.retorno_data ? `retorno ${dataBR(c.retorno_data)}` : '', (c.anexos || []).length ? `📎 ${(c.anexos || []).length}` : ''].filter(Boolean).join(' · '))}</small></span></button></li>`;
-  let h = `<button type="button" class="primario pj-guardei" data-acao="pt-consulta" style="margin-top:14px">🩺 Registrar ou marcar consulta</button>`;
+  let h = `<button type="button" class="primario pj-guardei" data-acao="pt-consulta" style="margin-top:14px">${icone('estetoscopio')} Registrar ou marcar consulta</button>`;
   if (fut.length) h += `<section class="fbox"><h2>Próximas</h2><ul class="pt-lista">${fut.map(linha).join('')}</ul></section>`;
   h += `<section class="fbox"><h2>Histórico</h2>${pas.length ? `<ul class="pt-lista v-lt">${pas.map(linha).join('')}</ul>` : '<p class="vazio">Nenhuma consulta registrada.</p>'}</section>`;
   return h;
@@ -195,7 +195,7 @@ function telaFicha() {
   const campo = (k, r, ph = '', tipo = 'text') => `<label class="campo"><span>${r}</span><input type="${tipo}" data-pt-campo="${k}" value="${esc(p[k] || '')}" placeholder="${ph}" autocomplete="off"></label>`;
   const area = (k, r, ph = '') => `<label class="campo"><span>${r}</span><textarea data-pt-campo="${k}" rows="2" placeholder="${ph}">${esc(p[k] || '')}</textarea></label>`;
   return `<section class="fbox"><div class="pt-foto-linha">${avatar(p, true)}
-      <label class="pilula sd-btn" style="cursor:pointer">📷 ${p.foto ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/*" id="pt-foto" hidden></label></div>
+      <label class="pilula sd-btn" style="cursor:pointer">${icone('camera')} ${p.foto ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/*" id="pt-foto" hidden></label></div>
     ${campo('nome', 'Nome')}
     <div class="duas">${campo('especie', 'Espécie', 'Cachorro, gato…')}${campo('raca', 'Raça')}</div>
     ${campo('nascimento', 'Nascimento', '', 'date')}
@@ -213,16 +213,16 @@ function telaContatos() {
   h += `<ul class="pt-contatos">${[...T.contatos].sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR')).map((c) => `<li>
     <button type="button" class="pt-linha" data-acao="pt-contato" data-id="${esc(c.id)}"><span class="pt-txt"><b>${esc(c.nome)}</b><small>${esc([ROT_CONTATO[c.tipo], c.telefone].filter(Boolean).join(' · '))}</small></span></button>
     <div class="pt-botoes">
-      ${c.telefone ? `<a class="pilula" href="tel:${esc(foneDigitos(c.telefone))}">📞 Ligar</a>` : ''}
-      ${c.telefone && c.whatsapp ? `<a class="pilula" href="${esc(linkWhats(c.telefone))}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-      ${c.endereco ? `<a class="pilula" href="${esc(linkMapa(c.endereco))}" target="_blank" rel="noopener">🗺️ Mapa</a>` : ''}</div></li>`).join('')}</ul></section>`;
+      ${c.telefone ? `<a class="pilula" href="tel:${esc(foneDigitos(c.telefone))}">${icone('telefone')} Ligar</a>` : ''}
+      ${c.telefone && c.whatsapp ? `<a class="pilula" href="${esc(linkWhats(c.telefone))}" target="_blank" rel="noopener">${icone('mensagem')} WhatsApp</a>` : ''}
+      ${c.endereco ? `<a class="pilula" href="${esc(linkMapa(c.endereco))}" target="_blank" rel="noopener">${icone('local')} Mapa</a>` : ''}</div></li>`).join('')}</ul></section>`;
   return h;
 }
 
 // ---------- folhas ----------
 const segRadio = (nome, opcoes, atual) => `<div class="seg">${opcoes.map(([v, r]) =>
   `<label><input type="radio" name="${nome}" value="${esc(v)}"${String(atual) === String(v) ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>`;
-const campoArquivos = (id) => `<label class="pilula sd-btn" style="cursor:pointer;margin-top:4px">📎 Anexar foto ou PDF<input type="file" id="${id}" accept="image/*,application/pdf" multiple hidden></label><p class="fsub pt-arqs" data-para="${id}"></p>`;
+const campoArquivos = (id) => `<label class="pilula sd-btn" style="cursor:pointer;margin-top:4px">${icone('clipe')} Anexar foto ou PDF<input type="file" id="${id}" accept="image/*,application/pdf" multiple hidden></label><p class="fsub pt-arqs" data-para="${id}"></p>`;
 /** arquivos escolhidos no formulário; prontos() espera terminar de preparar (salvar antes disso não pode perder anexo) */
 function lerArquivos(folha, id) {
   const sel = [];
@@ -261,7 +261,7 @@ function abrirPet() {
 function abrirAplicacao(base) {
   const nomes = [...new Set(T.cuidados.map((c) => c.nome))];
   const b = base || { tipo: 'vacina', validade_qtd: 12, validade_unidade: 'meses' };
-  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">${ICONE[b.tipo] || '💉'} Aplicação · ${esc(pet().nome)}</h2>
+  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">${ICONE[b.tipo] || ICONE.vacina} Aplicação · ${esc(pet().nome)}</h2>
     <div class="campo"><span>Tipo</span>${segRadio('tipo', TIPOS.map(([k, , r]) => [k, r]), b.tipo)}</div>
     <div class="duas"><label class="campo"><span>Nome / produto</span><input name="nome" list="pt-nomes" value="${esc(b.nome || '')}" placeholder="Ex.: V10, Bravecto" autocomplete="off"></label>
       <label class="campo"><span>Aplicada em</span><input type="date" name="data" value="${hoje()}"></label></div>
@@ -310,7 +310,7 @@ function abrirHistorico(c0) {
   C.abrirFolha(`<div class="alca"></div><h2 style="margin:0 0 6px">${ICONE[c0.tipo]} ${esc(c0.nome)}</h2>
     <ul class="pt-lista v-lt">${hist.map((c) => `<li><div class="pt-linha"><span class="pt-txt"><b>${dataBR(c.data_aplicada)}</b>
       <small>${esc([c.proximo ? `próxima ${dataBR(c.proximo)}` : 'sem repetição', c.observacoes].filter(Boolean).join(' · '))}</small></span>
-      ${(c.comprovante || []).map((a, i) => `<button type="button" class="pilula" data-p="abrir" data-id="${esc(c.id)}" data-i="${i}">📎</button>`).join('')}
+      ${(c.comprovante || []).map((a, i) => `<button type="button" class="pilula" data-p="abrir" data-id="${esc(c.id)}" data-i="${i}" aria-label="Abrir comprovante">${icone('clipe')}</button>`).join('')}
       <button type="button" class="icone" data-p="rm" data-id="${esc(c.id)}" aria-label="Apagar aplicação">×</button></div></li>`).join('')}</ul>
     <div class="acoes"><span></span><button type="button" class="primario" data-p="nova">Nova aplicação</button></div>`, (folha) => {
     folha.addEventListener('click', async (ev) => {
@@ -340,7 +340,7 @@ function abrirConsulta(c) {
   const nova = !c;
   c = c || { data: hoje() };
   const vets = [...new Set([...T.contatos.filter((x) => ['veterinario', 'clinica_24h'].includes(x.tipo)).map((x) => x.nome), ...T.consultas.map((x) => x.veterinario).filter(Boolean)])];
-  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">🩺 ${nova ? 'Consulta' : 'Consulta de ' + dataBR(c.data)} · ${esc(pet().nome)}</h2>
+  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">${icone('estetoscopio')} ${nova ? 'Consulta' : 'Consulta de ' + dataBR(c.data)} · ${esc(pet().nome)}</h2>
     <div class="duas"><label class="campo"><span>Data</span><input type="date" name="data" value="${esc(c.data)}"></label>
       <label class="campo"><span>Hora (se for marcar)</span><input type="time" name="hora" value="${esc(c.hora ? c.hora.slice(0, 5) : '')}"></label></div>
     <div class="duas"><label class="campo"><span>Veterinário / clínica</span><input name="vet" list="pt-vets" value="${esc(c.veterinario || '')}" autocomplete="off"></label>
@@ -349,7 +349,7 @@ function abrirConsulta(c) {
     <label class="campo"><span>Orientações</span><textarea name="ori" rows="3">${esc(c.orientacoes || '')}</textarea></label>
     <label class="campo"><span>Retorno (vai para a agenda)</span><input type="date" name="retorno" value="${esc(c.retorno_data || '')}"></label>
     <div class="campo"><span>Receitas e exames</span>
-      ${(c.anexos || []).map((a, i) => `<button type="button" class="pilula" data-p="abrir" data-i="${i}">📎 ${esc(a.nome || `Arquivo ${i + 1}`)}</button>`).join(' ')}
+      ${(c.anexos || []).map((a, i) => `<button type="button" class="pilula" data-p="abrir" data-i="${i}">${icone('clipe')} ${esc(a.nome || `Arquivo ${i + 1}`)}</button>`).join(' ')}
       ${campoArquivos('pt-anexos')}</div>
     <div class="acoes">${nova ? '<span></span>' : '<button type="button" class="pilula perigo" data-p="excluir">Excluir</button>'}<button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
@@ -383,7 +383,7 @@ function abrirConsulta(c) {
 }
 
 function abrirPeso() {
-  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">⚖️ Peso · ${esc(pet().nome)}</h2>
+  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">${icone('balanca')} Peso · ${esc(pet().nome)}</h2>
     <div class="duas"><label class="campo"><span>Peso (kg)</span><input name="peso" inputmode="decimal" placeholder="Ex.: 31,8" autocomplete="off"></label>
       <label class="campo"><span>Data</span><input type="date" name="data" value="${hoje()}"></label></div>
     <div class="acoes"><span></span><button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {

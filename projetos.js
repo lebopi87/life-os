@@ -1,7 +1,7 @@
 // Life OS — Projetos de vida (do casal): sonhos, projetos em andamento, conquistas e visão de futuro.
 // Etapas com data viram tarefa compartilhada na agenda (os gatilhos do banco cuidam disso).
 import { ymd, deYmd, diffDias, montarInicio, interpretar, dataAmigavel } from './nucleo.js';
-import { anel, cabCard, barraFina, visualNovo } from './componentes.js';
+import { anel, cabCard, barraFina, visualNovo, icone } from './componentes.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou, irPara }
 export function initProjetos(ctx) {
@@ -159,7 +159,7 @@ function telaDetalhe(p) {
     <p class="fsub">Com data, vira tarefa na agenda dos dois. Use @${esc(membros()[1]?.apelido || 'Dani')} para escolher o responsável.</p></section>`;
   h += `<section class="fbox"><div class="sd-cab"><h2>Dinheiro guardado</h2></div>
     <p class="pj-total"><b>${brl(g.g)}</b>${g.est ? ` <span class="fmuted">de ${brl(g.est)}</span>` : ''}</p>
-    <button type="button" class="primario pj-guardei" data-acao="pj-guardar">💰 Guardei R$…</button>
+    <button type="button" class="primario pj-guardei" data-acao="pj-guardar">${icone('moedas')} Guardei R$…</button>
     ${ap.length > 1 ? graficoAportes(ap, g.est) : ''}
     ${ap.length ? `<details class="pj-aportes"${ap.length <= 4 ? ' open' : ''}><summary>Registros (${ap.length})</summary><ul class="v-lt">${ap.slice().reverse().map((a) => `<li>
       <span><b class="${a.valor < 0 ? 'neg' : ''}">${a.valor < 0 ? '−' : '+'}${brl(Math.abs(a.valor))}</b> <small class="fmuted">${dataBR(a.data)}${quemFoi(a.quem) ? ` · ${esc(quemFoi(a.quem))}` : ''}${a.observacao ? ` · ${esc(a.observacao)}` : ''}</small></span>

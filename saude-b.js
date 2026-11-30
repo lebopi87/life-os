@@ -3,6 +3,7 @@
 // A IA de receita só transcreve; quem decide horários e salva é o usuário, na conferência.
 
 let X; // { S, C, esc, dataBR, prepararArquivo, folhaEspera, carregarSaude, membroAtual }
+import { icone } from './componentes.js';
 export function initSaudeB(ctx) { X = ctx; }
 
 const esc = (s) => X.esc(s);
@@ -78,7 +79,7 @@ export function telaConsultas() {
       <span class="meta">${esc([dataHora(it?.inicio), medico(c.medico_id)?.especialidade || (medico(c.medico_id) ? '' : '')].filter(Boolean).join(' · '))}</span></button></li>`;
   };
   return `<section class="fbox"><div class="duas"><button type="button" class="primario" data-acao="sb-agendar">+ Agendar consulta</button>
-      <button type="button" class="pilula sd-btn" data-acao="sb-medicos">👩‍⚕️ Médicos</button></div>
+      <button type="button" class="pilula sd-btn" data-acao="sb-medicos">${icone('pessoa')} Médicos</button></div>
       ${S.medicos.length ? `<select id="sb-filtro-medico" class="sb-filtro" aria-label="Filtrar por médico"><option value="">Todos os médicos</option>
         ${S.medicos.map((m) => `<option value="${esc(m.id)}"${filtro === m.id ? ' selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>` : ''}</section>
     <section class="fbox"><h2>Próximas</h2>${proximas.length ? `<ul class="sd-lista">${proximas.map(linha).join('')}</ul>` : '<p class="vazio">Nenhuma consulta marcada.</p>'}</section>
@@ -188,8 +189,8 @@ export function abrirRegistro(c) {
       `<button type="button" class="pilula" data-r="${u}${n}">${r}</button>`).join('')}<button type="button" class="pilula" data-r="x">Sem retorno</button></div>
     <h3>Receitas e pedidos (foto ou PDF)</h3>
     <div class="sb-anexos"></div>
-    <div class="duas"><label class="pilula sd-btn">📷 Foto<input type="file" accept="image/*" capture="environment" hidden data-up></label>
-      <label class="pilula sd-btn">📄 Arquivo<input type="file" accept="application/pdf,image/*" multiple hidden data-up></label></div>
+    <div class="duas"><label class="pilula sd-btn">${icone('camera')} Foto<input type="file" accept="image/*" capture="environment" hidden data-up></label>
+      <label class="pilula sd-btn">${icone('documento')} Arquivo<input type="file" accept="application/pdf,image/*" multiple hidden data-up></label></div>
     <label class="sd-checks" style="margin-top:10px"><span><input type="checkbox" name="ler_receita"> Ler a receita com IA e cadastrar os remédios</span></label>
     <div class="acoes"><span></span><button type="submit" class="primario">Salvar registro</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
@@ -235,8 +236,8 @@ export function abrirRegistro(c) {
 function botoesContato(m) {
   const tel = soDigitos(m.telefone), wa = soDigitos(m.whatsapp);
   const b = [];
-  if (tel) b.push(`<a class="pilula" href="tel:${tel}">📞 Ligar</a>`);
-  if (wa) b.push(`<a class="pilula" href="https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}" target="_blank" rel="noopener">💬 WhatsApp</a>`);
+  if (tel) b.push(`<a class="pilula" href="tel:${tel}">${icone('telefone')} Ligar</a>`);
+  if (wa) b.push(`<a class="pilula" href="https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}" target="_blank" rel="noopener">${icone('mensagem')} WhatsApp</a>`);
   if (m.endereco) b.push(`<a class="pilula" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.endereco)}" target="_blank" rel="noopener">📍 Mapa</a>`);
   return b.length ? `<div class="sb-botoes">${b.join('')}</div>` : '';
 }
@@ -299,7 +300,7 @@ function abrirConvenio(c) {
     <label class="campo"><span>Reembolso e observações</span><textarea name="observacoes" rows="3">${esc(v.observacoes || '')}</textarea></label>
     <h3>Fotos da carteirinha ${v.carteirinha?.length ? `<small class="fmuted">(${v.carteirinha.length} salva${v.carteirinha.length > 1 ? 's' : ''}; novas substituem)</small>` : ''}</h3>
     <div class="sb-anexos"></div>
-    <label class="pilula sd-btn">📷 Frente e verso<input type="file" accept="image/*" multiple hidden data-up></label>
+    <label class="pilula sd-btn">${icone('camera')} Frente e verso<input type="file" accept="image/*" multiple hidden data-up></label>
     <div class="acoes">${c ? '<button type="button" class="perigo" data-f="excluir">Excluir</button>' : '<span></span>'}<button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
     const caixa = folha.querySelector('.sb-anexos');
@@ -364,7 +365,7 @@ export function telaRemedios() {
       <span class="meta">${esc([textoDias(m.dias_semana), m.horarios.length ? m.horarios.join(' · ') : 'sem horário', fim, rec].filter(Boolean).join(' · '))}</span></button></li>`;
   };
   return `<section class="fbox"><div class="duas"><button type="button" class="primario" data-acao="sb-med-novo">+ Remédio</button>
-      <label class="pilula sd-btn">📷 Ler receita<input type="file" accept="application/pdf,image/*" multiple hidden id="sb-receita"></label></div>
+      <label class="pilula sd-btn">${icone('camera')} Ler receita<input type="file" accept="application/pdf,image/*" multiple hidden id="sb-receita"></label></div>
       <p class="fsub" style="margin:8px 0 0">A IA só transcreve a receita; você confere e escolhe os horários. Os lembretes vão para a agenda e o Google.</p></section>
     <section class="fbox"><h2>Em uso <span class="cont">${emUso.length}</span></h2>${emUso.length ? `<ul class="sd-lista">${emUso.map(linha).join('')}</ul>` : '<p class="vazio">Nenhum.</p>'}</section>
     ${enc.length ? `<details class="fbox sb-enc"><summary><h2 style="display:inline">Encerrados <span class="cont">${enc.length}</span></h2></summary><ul class="sd-lista">${enc.map(linha).join('')}</ul></details>` : ''}`;

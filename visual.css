@@ -238,7 +238,6 @@
 .v-tempo-txt small { color: var(--v-texto-2); font-size: 12.5px; }
 
 /* ---------- tela Hoje (visual novo) ---------- */
-.vh-ola { margin: 0 0 2px; color: var(--v-texto-2); font-size: 14px; font-weight: 500; }
 .vh-resumo { display: flex; align-items: center; gap: var(--v-esp-4); margin-bottom: var(--v-esp-3); }
 .vh-resumo-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vh-resumo-txt b { font-size: 15px; font-weight: 600; }
@@ -452,3 +451,47 @@
 /* Finanças: números empilhados ao lado do anel */
 .vh-num .fkpis { grid-template-columns: 1fr; gap: 6px; }
 .vh-num .fkpis b { font-size: 18px; }
+
+/* =====================================================================
+   POLIMENTO (impeccable): ícones de linha nos botões, título sem rótulo acima,
+   alvos de toque, superfícies do navegador no tema.
+   ===================================================================== */
+
+/* ícones de linha dentro de botões, pílulas, títulos e cuidados (vale nos dois visuais) */
+.pilula .ic, .primario .ic, .sd-btn .ic { width: 18px; height: 18px; flex: none; }
+.pilula:has(.ic), .sd-btn:has(.ic), .primario:has(.ic) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+h2 > .ic { width: 20px; height: 20px; color: var(--primaria); }
+.pt-ic .ic { width: 20px; height: 20px; }
+:root[data-visual="novo"] .pt-ic { color: var(--v-ciano); background: var(--v-ciano-bg); }
+:root[data-visual="novo"] .pilula .ic, :root[data-visual="novo"] .sd-btn .ic { color: var(--v-acento-txt); }
+:root[data-visual="novo"] .primario .ic { color: #fff; }
+:root[data-visual="novo"] h2 > .ic { color: var(--v-acento-txt); }
+
+/* título carrega o próprio peso: sem rótulo pequeno acima dele */
+:root[data-visual="novo"] .topo .sobre { display: none; }
+:root[data-visual="novo"] .topo { padding-top: 16px; align-items: center; }
+:root[data-visual="novo"] .topo h1, :root[data-visual="novo"] h2 { text-wrap: balance; }
+.titulo-cont { font-size: 15px; font-weight: 500; letter-spacing: 0; margin-left: 6px; vertical-align: 3px; }
+:root[data-visual="novo"] .titulo-cont { color: var(--v-texto-2); }
+
+/* alvos de toque de pelo menos 40px */
+:root[data-visual="novo"] .v-mais { width: 40px; height: 40px; border-radius: 12px; }
+:root[data-visual="novo"] .mais { width: 40px; height: 40px; border-radius: 12px; }
+:root[data-visual="novo"] .pt-denovo { min-height: 38px; }
+:root[data-visual="novo"] .pilula { min-height: 38px; }
+
+/* superfícies do navegador no tema */
+:root[data-visual="novo"] { accent-color: var(--v-a2-txt); scrollbar-color: color-mix(in srgb, var(--v-texto-2) 40%, transparent) transparent; }
+:root[data-visual="novo"] ::selection { background: color-mix(in srgb, var(--v-a2) 26%, transparent); color: var(--v-texto); }
+:root[data-visual="novo"] input, :root[data-visual="novo"] textarea { caret-color: var(--v-a2-txt); }
+:root[data-visual="novo"] ::placeholder { color: color-mix(in srgb, var(--v-texto-2) 85%, transparent); opacity: 1; }
+:root[data-visual="novo"] :focus-visible { outline: 2px solid var(--v-a2); outline-offset: 2px; border-radius: 8px; }
+:root[data-visual="novo"] a { text-underline-offset: 3px; }
+:root[data-visual="novo"] body { -webkit-tap-highlight-color: transparent; }
+
+/* um só momento de movimento: o anel enche ao aparecer */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-visual="novo"] .v-anel-valor { animation: v-encher .9s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes v-encher { from { stroke-dasharray: 0 999; } }
+}
+.pt-linha > span > .ic { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; color: var(--primaria); }

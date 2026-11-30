@@ -42,7 +42,7 @@ const contTxt = () => { const n = pendentes().length; return n ? `${n} ${n === 1
 
 // ---------- telas ----------
 export function telaCompras() {
-  return `<header class="topo"><div><p class="sobre">Da família · <span id="cp-cont">${contTxt()}</span></p><h1>Compras</h1></div></header>
+  return `<header class="topo"><div><p class="sobre">Da família</p><h1>Compras <span class="cont titulo-cont" id="cp-cont">${contTxt()}</span></h1></div></header>
     <form id="cp-form" class="cp-form" autocomplete="off">
       <input id="cp-in" enterkeyhint="done" placeholder="Ex.: leite, 2 pães, ovos" aria-label="Adicionar itens" autocapitalize="sentences">
       <button type="submit" class="primario" aria-label="Adicionar">+</button>
