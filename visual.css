@@ -495,3 +495,22 @@ h2 > .ic { width: 20px; height: 20px; color: var(--primaria); }
   @keyframes v-encher { from { stroke-dasharray: 0 999; } }
 }
 .pt-linha > span > .ic { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; color: var(--primaria); }
+
+/* ---------- foto da família no topo do Hoje ---------- */
+.vh-foto { position: relative; margin: 12px 0 4px; height: 232px; border-radius: var(--v-raio); overflow: hidden; box-shadow: var(--v-sombra-forte); background: #1B1830; isolation: isolate; }
+.vh-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; z-index: -1; }
+.vh-foto::after { /* véu escuro só embaixo, para o título ler bem em cima da foto */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to top, rgba(14, 10, 34, .82) 0%, rgba(14, 10, 34, .35) 38%, rgba(14, 10, 34, 0) 62%);
+}
+.vh-foto-txt { position: absolute; left: 18px; right: 64px; bottom: 16px; }
+.vh-foto-txt h1 { margin: 0; color: #fff; font-size: 26px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
+.vh-foto-txt h1::first-letter { text-transform: uppercase; }
+.vh-foto-menu { position: absolute; top: 10px; right: 10px; color: #fff !important; background: rgba(14, 10, 34, .38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.vh-foto-menu:active { background: rgba(14, 10, 34, .55) !important; }
+.vh-foto + .v-semana { margin-top: 14px; }
+@media (min-width: 900px) {
+  .vh-foto { height: 300px; margin-top: 20px; }
+  .vh-foto img { object-position: 50% 14%; }
+  .vh-foto-txt h1 { font-size: 32px; }
+}

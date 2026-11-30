@@ -39,6 +39,22 @@ async function lojaSupabase() {
       return data;
     },
     async sessao() { return (await sb.auth.getSession()).data.session; },
+    // Foto da família: bucket privado, só quem é da família consegue ler (link temporário de 1 h).
+    async fotoFamilia(familiaId) {
+      const lista = ok(await sb.storage.from('saude').list(`${familiaId}/app`, { limit: 50 })).filter((f) => f.name.startsWith('familia-'));
+      if (!lista.length) return null;
+      const ultima = lista.sort((a, b) => b.name.localeCompare(a.name))[0];
+      return ok(await sb.storage.from('saude').createSignedUrl(`${familiaId}/app/${ultima.name}`, 3600)).signedUrl;
+    },
+    async trocarFotoFamilia(familiaId, arq) {
+      const antigas = ok(await sb.storage.from('saude').list(`${familiaId}/app`, { limit: 50 })).filter((f) => f.name.startsWith('familia-'));
+      ok(await sb.storage.from('saude').upload(`${familiaId}/app/familia-${Date.now()}.jpg`, arq.blob, { contentType: arq.tipo, upsert: false }));
+      if (antigas.length) ok(await sb.storage.from('saude').remove(antigas.map((f) => `${familiaId}/app/${f.name}`)));
+    },
+    async tirarFotoFamilia(familiaId) {
+      const antigas = ok(await sb.storage.from('saude').list(`${familiaId}/app`, { limit: 50 })).filter((f) => f.name.startsWith('familia-'));
+      if (antigas.length) ok(await sb.storage.from('saude').remove(antigas.map((f) => `${familiaId}/app/${f.name}`)));
+    },
     async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async sair() { await sb.auth.signOut(); },
     aoSair(fn) { sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') fn(); }); },
@@ -106,6 +122,10 @@ function lojaDemo() {
   return {
     demo: true,
     async sessao() { return { user: { email: 'demonstração' } }; },
+    _foto: null,
+    async fotoFamilia() { return this._foto; },
+    async trocarFotoFamilia(f, arq) { this._foto = URL.createObjectURL(arq.blob); },
+    async tirarFotoFamilia() { this._foto = null; },
     async entrar() {}, async sair() { location.search = ''; }, aoSair() {},
     async listarItens() { await espera(); return itens.filter((i) => i.status !== 'cancelado').map((i) => ({ ...i })); },
     async listarFeitos() { return feitos.map((f) => ({ ...f })); },

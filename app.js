@@ -6,7 +6,7 @@ import {
 import { criarLoja } from './dados.js';
 import { visualNovo, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
 import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
-import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
+import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude, prepararArquivo } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
 import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje, cardComprasHojeV2 } from './compras.js';
 import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje, cardProjetoHojeV2 } from './projetos.js';
@@ -18,6 +18,7 @@ const st = {
   refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
   google: { conectado: false, email: null },
   membros: [], // família (para mostrar de quem é cada item compartilhado)
+  foto: null, // link temporário da foto da família (bucket privado)
   // Finanças (Ritmo): só em memória, buscado na hora ao abrir/atualizar
   fin: { dados: null, carregando: false, erro: null, semAcesso: false, sub: 'mes', mes: null },
 };
@@ -167,7 +168,12 @@ function telaHojeV2() {
     return { dia: dy, sem: DIAS_CURTOS[d.getDay()], num: d.getDate(), hoje: dy === h, passado: dy < h, itens: doDia(dy).length };
   });
 
-  let html = `<header class="topo"><div><h1>${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}</h1></div>
+  const tituloHoje = `${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
+  let html = st.foto
+    ? `<header class="vh-foto"><img src="${esc(st.foto)}" alt="Foto da família" decoding="async">
+        <div class="vh-foto-txt"><h1>${tituloHoje}</h1></div>
+        <button class="icone vh-foto-menu" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`
+    : `<header class="topo"><div><h1>${tituloHoje}</h1></div>
     <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
   html += faixaSemana(dias);
 
@@ -351,6 +357,13 @@ async function verificarGoogle() {
 
 // ---------- ações ----------
 /** Item de saúde na agenda: abre o registro correspondente no módulo Saúde. */
+/** foto da família (link temporário de 1 h; renova ao voltar para o app) */
+async function carregarFoto() {
+  const fam = st.membros[0]?.familia_id;
+  if (!fam && !loja.demo) return;
+  try { const u = await loja.fotoFamilia(fam); if (u !== st.foto) { st.foto = u; if (st.tela === 'hoje') render(); } }
+  catch { /* sem foto: o Hoje fica com o título simples */ }
+}
 function irPara(tela) { st.tela = tela; guardar('tela', tela); render(); window.scrollTo(0, 0); }
 function irParaSaude(item, opcoes) {
   st.tela = 'saude'; guardar('tela', 'saude'); render(); window.scrollTo(0, 0);
@@ -401,6 +414,8 @@ function abrirMenu() {
     <p class="menu-email">${esc(email)}</p>
     ${loja.demo ? '' : '<div id="menu-familia"><p class="menu-sub">Família…</p></div>'}
     ${blocoGoogle}
+    <label class="linha-menu" style="cursor:pointer">${st.foto ? 'Trocar a foto da família' : 'Pôr uma foto da família'}<input type="file" accept="image/*" id="menu-foto" hidden></label>
+    ${st.foto ? '<button type="button" class="linha-menu" data-menu="tirar-foto">Tirar a foto da família</button>' : ''}
     <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Usar o visual antigo' : 'Usar o visual novo'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
@@ -414,6 +429,14 @@ function abrirMenu() {
           ${m.user_id ? '' : `<button type="button" class="pilula" data-menu="convidar" data-id="${esc(m.id)}">Convidar</button>`}</div>`).join('')}`;
       }).catch(() => { caixaFamilia.innerHTML = ''; });
     }
+    folha.querySelector('#menu-foto')?.addEventListener('change', async (ev) => {
+      const arquivo = ev.target.files[0]; if (!arquivo) return;
+      const fam = st.membros[0]?.familia_id;
+      if (!fam && !loja.demo) return toast('Ainda carregando a família. Tente de novo em instantes.');
+      fecharFolha(); toast('Enviando a foto…');
+      try { const a = await prepararArquivo(arquivo); await loja.trocarFotoFamilia(fam, a); await carregarFoto(); toast('Foto da família salva ✓'); }
+      catch (e) { toast(e.message || 'Não consegui salvar a foto.'); }
+    });
     folha.addEventListener('click', async (ev) => {
       const alvo = ev.target.closest('[data-menu]');
       const op = alvo?.dataset.menu;
@@ -437,6 +460,12 @@ function abrirMenu() {
         fecharFolha();
         try { st.google = await loja.google('desconectar'); toast('Google Agenda desconectado'); }
         catch { toast('Não consegui desconectar. Tente de novo.'); }
+      }
+      if (op === 'tirar-foto') {
+        if (!confirm('Tirar a foto da família do Hoje? Ela é apagada do armazenamento.')) return;
+        fecharFolha();
+        try { await loja.tirarFotoFamilia(st.membros[0]?.familia_id); st.foto = null; render(); toast('Foto removida'); }
+        catch { toast('Não consegui tirar a foto.'); }
       }
       if (op === 'visual') {
         const novo = !visualNovo();
@@ -677,7 +706,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); if (st.tela === 'pets') carregarPets(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); carregarFoto(); if (st.tela === 'pets') carregarPets(); }
 });
 
 // ---------- login ----------
@@ -750,7 +779,7 @@ async function iniciarApp() {
   st.sessao = await loja.sessao();
   st.tela = lembrar('tela', 'hoje');
   montarCasca(); render();
-  loja.membros().then((l) => { st.membros = l; render(); }).catch(() => {});
+  loja.membros().then((l) => { st.membros = l; render(); carregarFoto(); }).catch(() => {});
   await carregar();
   verificarGoogle();
   carregarRitmo();
