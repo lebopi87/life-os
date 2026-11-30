@@ -714,7 +714,7 @@ function telaLogin() {
   st.carregou = false;
   $app.innerHTML = `
     <main class="login">
-      <div class="marca"><img src="icones/icone.svg" alt="" width="56" height="56"><h1>Life OS</h1></div>
+      <div class="marca"><img src="icones/icone-192.png" style="border-radius:14px" alt="" width="56" height="56"><h1>Life OS</h1></div>
       <form id="form-login">
         <input type="email" name="email" autocomplete="username" placeholder="E-mail" required aria-label="E-mail">
         <input type="password" name="senha" autocomplete="current-password" placeholder="Senha" required aria-label="Senha">
@@ -754,7 +754,7 @@ function telaLogin() {
 function telaCriarSenha(tipo) {
   $app.innerHTML = `
     <main class="login">
-      <div class="marca"><img src="icones/icone.svg" alt="" width="56" height="56"><h1>Life OS</h1></div>
+      <div class="marca"><img src="icones/icone-192.png" style="border-radius:14px" alt="" width="56" height="56"><h1>Life OS</h1></div>
       <p class="dica" style="margin-top:0">${tipo === 'invite' ? 'Boas-vindas! Crie a sua senha para entrar no Life OS.' : 'Crie uma senha nova.'}</p>
       <form id="form-senha">
         <input type="password" name="senha" autocomplete="new-password" placeholder="Senha (mínimo 8 caracteres)" minlength="8" required aria-label="Senha">
