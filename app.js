@@ -6,6 +6,7 @@ import {
 import { criarLoja } from './dados.js';
 import { cardHoje, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude } from './saude.js';
+import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje } from './projetos.js';
 
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
@@ -65,7 +66,7 @@ function linhaItem({ item, dia }, { mostrarData = false } = {}) {
     if (item.fim) h += `–${hm(new Date(item.fim))}`;
     partes.push(h);
   }
-  if (ROTULO_REC[item.recorrencia] && item.origem_modulo !== 'saude') partes.push(ROTULO_REC[item.recorrencia]);
+  if (ROTULO_REC[item.recorrencia] && item.origem_modulo === 'agenda') partes.push(ROTULO_REC[item.recorrencia]);
   if (item.compartilhado && item.pessoa_id && st.membros.length > 1) {
     const p = st.membros.find((m) => m.id === item.pessoa_id);
     if (p) partes.push(item.avisar_todos ? `${p.apelido || p.nome} · avisa os dois` : (p.apelido || p.nome));
@@ -73,7 +74,8 @@ function linhaItem({ item, dia }, { mostrarData = false } = {}) {
   if (item.lembrete_min != null) partes.push('🔔');
   const atrasado = !f && dia && dia < hojeY() && item.recorrencia === 'nenhuma';
   const saude = item.origem_modulo === 'saude';
-  return `<li class="item t-${item.tipo}${saude ? ' t-saude' : ''}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
+  const proj = item.origem_modulo === 'projetos';
+  return `<li class="item t-${item.tipo}${saude ? ' t-saude' : ''}${proj ? ' t-projeto' : ''}${f ? ' feito' : ''}${atrasado ? ' atrasado' : ''}">
     <button class="check" type="button" data-acao="alternar" data-id="${esc(item.id)}" data-dia="${dia || ''}"
       aria-pressed="${f}" aria-label="${f ? 'Desmarcar' : 'Marcar como feito'}: ${esc(item.titulo)}"></button>
     <button class="corpo" type="button" data-acao="editar" data-id="${esc(item.id)}">
@@ -120,6 +122,7 @@ function telaHoje() {
   html += deHoje.length ? lista(deHoje) : `<p class="vazio">Nada marcado para hoje. Aproveite.</p>`;
   html += `</section>`;
 
+  html += cardProjetoHoje();
   html += cardHoje(st.fin);
 
   if (atrasados.length || semData.length) {
@@ -176,7 +179,7 @@ function telaMes() {
     const d = somaDias(ini, k), dy = ymd(d);
     if (k === 35 && d.getMonth() !== m) break; // não mostra uma 6ª linha vazia
     const ls = porDia[dy] || [];
-    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${l.item.origem_modulo === 'saude' ? ' t-saude' : ''}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
+    const pontos = ls.slice(0, 4).map((l) => `<i class="p t-${l.item.tipo}${l.item.origem_modulo === 'saude' ? ' t-saude' : l.item.origem_modulo === 'projetos' ? ' t-projeto' : ''}${feito(l.item, l.dia) ? ' feito' : ''}"></i>`).join('');
     html += `<button type="button" class="gdia${d.getMonth() !== m ? ' fora' : ''}${dy === h ? ' e-hoje' : ''}${dy === st.diaSel ? ' sel' : ''}"
       data-acao="sel-dia" data-dia="${dy}" aria-label="${d.getDate()} de ${MESES[d.getMonth()]}, ${ls.length} itens"><span>${d.getDate()}</span><span class="pontos">${pontos}</span></button>`;
   }
@@ -201,7 +204,7 @@ function montarCasca() {
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
     <nav class="abas" aria-label="Telas">
-      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
+      ${[['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['projetos', 'Projetos'], ['financas', 'Finanças'], ['saude', 'Saúde']].map(([k, r]) => `<button type="button" data-acao="aba" data-aba="${k}">${r}</button>`).join('')}
     </nav>
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}`;
 }
@@ -212,7 +215,7 @@ function render() {
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
   document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
-    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : telaMes();
+    : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : telaMes();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === st.tela ? 'page' : 'false'));
 }
 
@@ -291,6 +294,7 @@ async function verificarGoogle() {
 
 // ---------- ações ----------
 /** Item de saúde na agenda: abre o registro correspondente no módulo Saúde. */
+function irPara(tela) { st.tela = tela; guardar('tela', tela); render(); window.scrollTo(0, 0); }
 function irParaSaude(item, opcoes) {
   st.tela = 'saude'; guardar('tela', 'saude'); render(); window.scrollTo(0, 0);
   abrirNaSaude(item, opcoes);
@@ -316,7 +320,7 @@ async function alternar(id, dia) {
   setTimeout(render, 280);
   try {
     if (rec) await (estava ? loja.desmarcar(id, dia) : loja.marcar(id, dia));
-    else { await loja.atualizar(id, { status: item.status }); agendarSync(); }
+    else { await loja.atualizar(id, { status: item.status }); agendarSync(); if (item.origem_modulo === 'projetos') carregarProjetos(); }
     const sumiu = !estava && !rec && (!item.inicio || dia < hojeY());
     if (sumiu) toast('Feito ✓', { rotulo: 'Desfazer', fn: () => alternar(id, dia) });
   } catch (e) {
@@ -554,12 +558,14 @@ document.addEventListener('click', (ev) => {
   if (!b || !$app.contains(b)) return;
   const { acao, id, dia, aba } = b.dataset;
   if (acao.startsWith('sd-') || acao.startsWith('sb-')) return acaoSaude(acao, b);
+  if (acao.startsWith('pj-')) return acaoProjetos(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
     case 'aba':
       st.tela = aba; guardar('tela', aba); render(); window.scrollTo(0, 0);
       if (aba === 'financas') carregarRitmo();
       if (aba === 'saude') carregarSaude();
+      if (aba === 'projetos') carregarProjetos();
       break;
     case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
     case 'fin-sub': st.fin.sub = b.dataset.sub; render(); break;
@@ -568,7 +574,9 @@ document.addEventListener('click', (ev) => {
     case 'novo': abrirItem({ dia: dia || (st.tela === 'mes' ? st.diaSel : null) }); break;
     case 'editar': {
       const it = st.itens.find((i) => i.id === id);
-      if (it?.origem_modulo === 'saude') irParaSaude(it); else abrirItem({ id });
+      if (it?.origem_modulo === 'saude') irParaSaude(it);
+      else if (it?.origem_modulo === 'projetos') abrirNoProjeto(it);
+      else abrirItem({ id });
       break;
     }
     case 'alternar': alternar(id, dia || null); break;
@@ -596,7 +604,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); }
 });
 
 // ---------- login ----------
@@ -674,6 +682,7 @@ async function iniciarApp() {
   verificarGoogle();
   carregarRitmo();
   if (st.tela === 'saude') carregarSaude();
+  carregarProjetos(); // também alimenta o cartão do Hoje
 }
 
 async function iniciar() {
@@ -686,6 +695,8 @@ async function iniciar() {
   }
   initSaude({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc,
     agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
+  initProjetos({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
+    agendaMudou: () => { carregar(); agendarSync(0); } });
   loja.aoSair(() => telaLogin());
   const sessao = await loja.sessao();
   if (sessao && loja.tipoLink) return telaCriarSenha(loja.tipoLink);

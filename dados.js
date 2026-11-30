@@ -26,6 +26,7 @@ async function lojaSupabase() {
     },
     async membros() { return ok(await sb.from('lifeos_membros').select('id, familia_id, nome, apelido, email, user_id').order('created_at')); },
     saude: saudeSupabase(sb),
+    projetos: projetosSupabase(sb),
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
       if (error) {
@@ -104,16 +105,21 @@ function lojaDemo() {
     demo: true,
     async sessao() { return { user: { email: 'demonstração' } }; },
     async entrar() {}, async sair() { location.search = ''; }, aoSair() {},
-    async listarItens() { await espera(); return itens.map((i) => ({ ...i })); },
+    async listarItens() { await espera(); return itens.filter((i) => i.status !== 'cancelado').map((i) => ({ ...i })); },
     async listarFeitos() { return feitos.map((f) => ({ ...f })); },
     async criar(row) { const i = novo(row); itens.push(i); return { ...i }; },
-    async atualizar(id, patch) { const i = itens.find((x) => x.id === id); Object.assign(i, patch); return { ...i }; },
+    async atualizar(id, patch) {
+      const i = itens.find((x) => x.id === id); Object.assign(i, patch);
+      if (i.origem_modulo === 'projetos' && 'status' in patch) this.projetos._itemMudou(i); // imita o gatilho do banco
+      return { ...i };
+    },
     async excluir(id) { itens.splice(itens.findIndex((x) => x.id === id), 1); },
     async google() { return { conectado: false }; },
     tipoLink: null, erroLink: null,
     async definirSenha() {},
     async pedirLinkSenha() {},
     saude: saudeDemoInst,
+    projetos: projetosDemo(itens, novo),
     async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
@@ -477,6 +483,129 @@ function saudeDemo() {
     async excluirProntuario(m) {
       delete fichas[m.id];
       for (const arr of [itens, exames, inds, meds, consultas, convenios, itensS, medidas]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
+    },
+  };
+}
+
+// ---------- Projetos de vida (do casal) ----------
+// Etapas com data viram tarefa na agenda pelos gatilhos do banco (fonte única: a etapa).
+function projetosSupabase(sb) {
+  return {
+    async listar() {
+      const [p, e, a] = await Promise.all([
+        sb.from('lifeos_projetos').select('*').order('created_at'),
+        sb.from('lifeos_projeto_etapas').select('*').order('ordem').order('created_at'),
+        sb.from('lifeos_aportes').select('*').order('data').order('created_at'),
+      ]);
+      return { projetos: ok(p), etapas: ok(e), aportes: ok(a) };
+    },
+    async salvarProjeto(row) {
+      const q = row.id ? sb.from('lifeos_projetos').update(row).eq('id', row.id) : sb.from('lifeos_projetos').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirProjeto(id) { ok(await sb.from('lifeos_projetos').delete().eq('id', id)); },
+    async salvarEtapa(row) {
+      const q = row.id ? sb.from('lifeos_projeto_etapas').update(row).eq('id', row.id) : sb.from('lifeos_projeto_etapas').insert(row);
+      return ok(await q.select().single());
+    },
+    async excluirEtapa(id) { ok(await sb.from('lifeos_projeto_etapas').delete().eq('id', id)); },
+    async salvarAporte(row) { return ok(await sb.from('lifeos_aportes').insert(row).select().single()); },
+    async excluirAporte(id) { ok(await sb.from('lifeos_aportes').delete().eq('id', id)); },
+    async visao() {
+      const [v, l] = await Promise.all([
+        sb.from('lifeos_visao').select('*'),
+        sb.from('lifeos_itens').select('id, inicio, status').eq('origem_modulo', 'projetos').eq('origem_tipo', 'visao').neq('status', 'cancelado').maybeSingle(),
+      ]);
+      return { horizontes: ok(v), lembrete: ok(l) };
+    },
+    async salvarVisao(horizonte, texto) {
+      return ok(await sb.from('lifeos_visao').upsert({ horizonte, texto, revisado_em: ymd(new Date()) }, { onConflict: 'familia_id,horizonte' }).select().single());
+    },
+  };
+}
+
+function projetosDemo(itensAgenda, novoItem) {
+  const hojeD = new Date();
+  const d = (n) => ymd(somaDias(hojeD, n));
+  let seq = 0;
+  const id = () => `pj-${++seq}`;
+  const projetos = [
+    { id: 'p1', titulo: 'Viagem para o Japão', emoji: '🗾', status: 'em_andamento', prioridade: 'alta', prazo: d(300), valor_estimado: 30000, descricao: 'Primavera, ver as cerejeiras.', criado_por: 'u1', created_at: '2026-06-01' },
+    { id: 'p2', titulo: 'Reforma da cozinha', emoji: '🍳', status: 'em_andamento', prioridade: 'media', prazo: d(120), valor_estimado: 18000, descricao: null, criado_por: 'u2', created_at: '2026-08-01' },
+    { id: 'p3', titulo: 'Casa na praia', emoji: '🏖️', status: 'sonho', prioridade: 'baixa', prazo: null, valor_estimado: 450000, descricao: null, criado_por: 'u1', created_at: '2026-03-01' },
+    { id: 'p4', titulo: 'Aprender a velejar', emoji: '⛵', status: 'sonho', prioridade: 'media', prazo: null, valor_estimado: null, descricao: null, criado_por: 'u2', created_at: '2026-04-01' },
+    { id: 'p5', titulo: 'Quitar o carro', emoji: '🚗', status: 'concluido', prioridade: 'alta', prazo: '2026-09-30', valor_estimado: 12000, concluido_em: '2026-09-20', descricao: null, criado_por: 'u1', created_at: '2026-01-10' },
+  ];
+  const etapas = [
+    { id: 'e1', projeto_id: 'p1', titulo: 'Tirar passaporte', ordem: 1, data: d(-20), hora: null, responsavel_id: null, concluida: true, concluida_em: d(-20) },
+    { id: 'e2', projeto_id: 'p1', titulo: 'Pesquisar roteiro', ordem: 2, data: d(4), hora: null, responsavel_id: 'm2', concluida: false },
+    { id: 'e3', projeto_id: 'p1', titulo: 'Comprar passagens', ordem: 3, data: d(40), hora: '20:00', responsavel_id: 'm1', concluida: false },
+    { id: 'e4', projeto_id: 'p1', titulo: 'Reservar hotéis', ordem: 4, data: null, hora: null, responsavel_id: null, concluida: false },
+    { id: 'e5', projeto_id: 'p2', titulo: 'Pedir 3 orçamentos', ordem: 1, data: d(10), hora: null, responsavel_id: 'm1', concluida: false },
+    { id: 'e6', projeto_id: 'p2', titulo: 'Escolher piso', ordem: 2, data: null, hora: null, responsavel_id: 'm2', concluida: false },
+    { id: 'e7', projeto_id: 'p5', titulo: 'Última parcela', ordem: 1, data: '2026-09-20', hora: null, responsavel_id: 'm1', concluida: true, concluida_em: '2026-09-20' },
+  ];
+  const aportes = [
+    { id: 'a1', projeto_id: 'p1', valor: 2000, data: '2026-07-05', quem: 'u1' }, { id: 'a2', projeto_id: 'p1', valor: 1500, data: '2026-08-05', quem: 'u2' },
+    { id: 'a3', projeto_id: 'p1', valor: 2500, data: '2026-09-05', quem: 'u1' }, { id: 'a4', projeto_id: 'p1', valor: 3000, data: '2026-10-05', quem: 'u2' },
+    { id: 'a5', projeto_id: 'p1', valor: 2400, data: '2026-11-05', quem: 'u1' }, { id: 'a6', projeto_id: 'p2', valor: 4000, data: '2026-10-15', quem: 'u2' },
+    { id: 'a7', projeto_id: 'p5', valor: 12000, data: '2026-09-20', quem: 'u1' },
+  ];
+  const visao = [{ id: 'v1', horizonte: 1, texto: 'Fazer a viagem para o Japão e terminar a cozinha.', revisado_em: '2026-01-02' }];
+  const lembrete = novoItem({ titulo: '🔭 Revisar nossa visão de futuro', tipo: 'tarefa', inicio: montarInicio('2027-01-02', null), dia_inteiro: true,
+    recorrencia: 'anual', origem_modulo: 'projetos', origem_tipo: 'visao', origem_id: 'f1', compartilhado: true, avisar_todos: true });
+  itensAgenda.push(lembrete);
+  // imita lifeos_priv.etapa_sincronizar
+  const sincronizar = (e) => {
+    const p = projetos.find((x) => x.id === e.projeto_id);
+    let it = itensAgenda.find((i) => i.origem_modulo === 'projetos' && i.origem_tipo === 'etapa' && i.origem_id === e.id);
+    const encerrar = () => { if (it && it.status === 'pendente' && new Date(it.inicio) > new Date()) it.status = 'cancelado'; };
+    if (!p || !e.data || ['concluido', 'arquivado'].includes(p.status)) return encerrar();
+    const campos = { titulo: `${p.emoji || '🎯'} ${e.titulo}`, descricao: `Projeto: ${p.titulo}`, inicio: montarInicio(e.data, e.hora || null), dia_inteiro: !e.hora,
+      pessoa_id: e.responsavel_id, avisar_todos: !e.responsavel_id, prioridade: p.prioridade, projeto_id: p.id, status: e.concluida ? 'feito' : 'pendente' };
+    if (it) Object.assign(it, campos);
+    else itensAgenda.push(novoItem({ ...campos, tipo: 'tarefa', origem_modulo: 'projetos', origem_tipo: 'etapa', origem_id: e.id, compartilhado: true }));
+  };
+  etapas.forEach(sincronizar);
+  const copia = (l) => l.map((x) => ({ ...x }));
+  const espera = () => new Promise((r) => setTimeout(r, 80));
+  return {
+    _itemMudou(item) {
+      const e = etapas.find((x) => x.id === item.origem_id);
+      if (e && ['feito', 'pendente'].includes(item.status)) { e.concluida = item.status === 'feito'; e.concluida_em = e.concluida ? ymd(new Date()) : null; }
+    },
+    async listar() { await espera(); return { projetos: copia(projetos), etapas: copia(etapas), aportes: copia(aportes) }; },
+    async salvarProjeto(row) {
+      let p = row.id && projetos.find((x) => x.id === row.id);
+      if (p) Object.assign(p, row); else { p = { status: 'sonho', prioridade: 'media', criado_por: 'u1', created_at: new Date().toISOString(), ...row, id: id() }; projetos.push(p); }
+      p.concluido_em = p.status === 'concluido' ? (p.concluido_em || ymd(new Date())) : null;
+      etapas.filter((e) => e.projeto_id === p.id).forEach(sincronizar);
+      return { ...p };
+    },
+    async excluirProjeto(pid) {
+      for (const e of etapas.filter((x) => x.projeto_id === pid)) await this.excluirEtapa(e.id);
+      projetos.splice(projetos.findIndex((x) => x.id === pid), 1);
+      for (let k = aportes.length - 1; k >= 0; k--) if (aportes[k].projeto_id === pid) aportes.splice(k, 1);
+    },
+    async salvarEtapa(row) {
+      let e = row.id && etapas.find((x) => x.id === row.id);
+      if (e) Object.assign(e, row); else { e = { concluida: false, ordem: 0, data: null, hora: null, responsavel_id: null, ...row, id: id() }; etapas.push(e); }
+      e.concluida_em = e.concluida ? (e.concluida_em || ymd(new Date())) : null;
+      sincronizar(e);
+      return { ...e };
+    },
+    async excluirEtapa(eid) {
+      const it = itensAgenda.find((i) => i.origem_tipo === 'etapa' && i.origem_id === eid);
+      if (it && it.status === 'pendente' && new Date(it.inicio) > new Date()) it.status = 'cancelado';
+      etapas.splice(etapas.findIndex((x) => x.id === eid), 1);
+    },
+    async salvarAporte(row) { const a = { data: ymd(new Date()), quem: 'u1', ...row, id: id() }; aportes.push(a); return { ...a }; },
+    async excluirAporte(aid) { aportes.splice(aportes.findIndex((x) => x.id === aid), 1); },
+    async visao() { await espera(); return { horizontes: copia(visao), lembrete: lembrete.status === 'cancelado' ? null : { id: lembrete.id, inicio: lembrete.inicio, status: lembrete.status } }; },
+    async salvarVisao(horizonte, texto) {
+      let v = visao.find((x) => x.horizonte === horizonte);
+      if (v) Object.assign(v, { texto, revisado_em: ymd(new Date()) }); else { v = { id: id(), horizonte, texto, revisado_em: ymd(new Date()) }; visao.push(v); }
+      return { ...v };
     },
   };
 }

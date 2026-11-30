@@ -449,3 +449,63 @@ label.pilula.sd-btn { cursor: pointer; }
 .sd-pesos { list-style: none; margin: 4px 0 0; padding: 0; }
 .sd-pesos > li { border-top: 1px solid var(--linha); align-items: center; }
 .campo .sd-btn { width: 100%; min-height: 44px; }
+
+/* Projetos de vida */
+:root { --projeto: #B07D3E; }
+@media (prefers-color-scheme: dark) { :root { --projeto: #D9A866; } }
+.t-projeto { --cor: var(--projeto); }
+.p.t-projeto { background: var(--projeto); }
+body[data-tela="projetos"] .fab { display: none; }
+.abas { gap: 2px; padding-left: 8px; padding-right: 8px; }
+.abas button { font-size: 12.5px; letter-spacing: -.01em; }
+.pj-lista { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.pj-arq { opacity: .75; }
+.pj-card { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px; color: var(--texto); }
+.pj-emoji { font-size: 28px; line-height: 1; flex: none; width: 36px; text-align: center; }
+.pj-emoji.grande { font-size: 40px; width: auto; }
+.pj-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.pj-tit { font-weight: 650; font-size: 16px; }
+.pj-meta { font-size: 13px; color: var(--texto-2); }
+.pj-prog { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.pj-prog small { display: block; font-size: 12px; color: var(--texto-2); margin-bottom: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-prog > span:nth-child(2) .fbar i { background: var(--projeto); }
+.fkpis > div:nth-child(2) .fbar i { background: var(--projeto); }
+.fkpis .fbar { margin-top: 6px; }
+.pj-mais { font-size: 26px; color: var(--primaria); }
+.pj-cab .pj-titulo { font-size: 20px; margin: 8px 0 2px; }
+.pj-desc { margin: 8px 0 0; white-space: pre-wrap; }
+.pj-estagio { margin-top: 12px; }
+.pj-estagio button, .fseg.pj-estagio button { font-size: 13.5px; }
+.pj-etapas { list-style: none; margin: 0 0 8px; padding: 0; --cor: var(--projeto); }
+.pj-etapas li { display: flex; align-items: center; border-top: 1px solid var(--linha); }
+.pj-etapas li:first-child { border-top: 0; }
+.pj-etapas .check { width: 44px; height: 48px; margin-left: -10px; }
+.pj-etapas .corpo { flex: 1; text-align: left; border: 0; background: transparent; padding: 8px 0; display: flex; flex-direction: column; gap: 2px; color: var(--texto); min-width: 0; }
+.pj-etapas .meta { font-size: 13px; color: var(--texto-2); }
+.pj-etapas li.feito .titulo { text-decoration: line-through; color: var(--texto-2); }
+.pj-nova-etapa { display: flex; gap: 8px; margin-top: 6px; }
+.pj-nova-etapa input { flex: 1; min-width: 0; border: 1px solid var(--linha); background: var(--fundo); border-radius: 10px; padding: 10px 12px; }
+.pj-nova-etapa .primario { width: 46px; padding: 0; font-size: 22px; }
+.pj-total { margin: 0 0 10px; font-size: 15px; }
+.pj-total b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pj-guardei { width: 100%; min-height: 48px; font-size: 16px; }
+.pj-graf { margin-top: 12px; }
+.pj-meta-linha { stroke: var(--projeto); stroke-dasharray: 4 4; stroke-width: 1.5; }
+.pj-aportes { margin-top: 10px; }
+.pj-aportes summary { cursor: pointer; color: var(--texto-2); font-size: 14px; padding: 4px 0; }
+.pj-aportes ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.pj-aportes li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--linha); padding: 2px 0; }
+.pj-aportes b { font-variant-numeric: tabular-nums; color: var(--tarefa); }
+.pj-aportes b.neg { color: var(--perigo); }
+.pj-linha-tit { display: flex; gap: 8px; margin-bottom: 12px; }
+.pj-linha-tit input { border: 1px solid var(--linha); background: var(--fundo); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pj-linha-tit input[name="titulo"] { flex: 1; font-size: 17px; }
+.pj-in-emoji { width: 56px; text-align: center; font-size: 22px; }
+.pj-mais-campos { margin: 4px 0 6px; }
+.pj-mais-campos summary { cursor: pointer; color: var(--primaria); font-size: 14px; padding: 6px 0 10px; }
+.pj-in-valor { font-size: 22px !important; font-variant-numeric: tabular-nums; }
+.pj-rapidos { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 10px; }
+.pj-acoes-sec { display: flex; gap: 8px; }
+.pilula.perigo { color: var(--perigo); }
+.pj-visao { width: 100%; border: 1px solid var(--linha); background: var(--fundo); border-radius: 10px; padding: 10px 12px; resize: vertical; color: var(--texto); line-height: 1.45; }
+.pj-hoje { margin-top: 0; }
