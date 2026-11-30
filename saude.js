@@ -19,7 +19,7 @@ export function initSaude(ctx) {
 const S = {
   membros: [], pessoaId: null, sub: 'resumo',
   ficha: null, itens: [], exames: [], inds: [],
-  medicos: [], convenios: [], consultas: [], meds: [], itensS: [], filtroMedico: '', prevencao: [], vacinas: [],
+  medicos: [], convenios: [], consultas: [], meds: [], itensS: [], filtroMedico: '', prevencao: [], vacinas: [], medidas: [],
   carregando: false, erro: null, indSel: null, busca: '', pendentes: [],
 };
 export const estadoSaude = S;
@@ -31,7 +31,7 @@ const dataBR = (iso) => { if (!iso) return ''; const [y, m, d] = iso.slice(0, 10
 const dataCurta = (iso) => { if (!iso) return ''; const [y, m] = iso.split('-'); return `${MESES_C[+m - 1]}/${y.slice(2)}`; };
 const num = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
 const LIMITE = 10 * 1024 * 1024;
-const TIPOS_EXAME = [['laboratorial', 'Laboratorial'], ['imagem', 'Imagem'], ['laudo', 'Laudo'], ['outro', 'Outro']];
+const TIPOS_EXAME = [['laboratorial', 'Laboratorial'], ['imagem', 'Imagem'], ['laudo', 'Laudo'], ['bioimpedancia', 'Bioimpedância'], ['outro', 'Outro']];
 const SANGUE = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const CATS = [
   { cat: 'alergia', titulo: 'Alergias', vazio: 'Nenhuma alergia registrada.', ph: 'Ex.: Dipirona, frutos do mar' },
@@ -71,9 +71,9 @@ export async function carregarSaude() {
   if (!p) return;
   S.carregando = true; C.render();
   try {
-    const [f, ex, ind] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p), carregarB(p), carregarC(p)]);
+    const [f, ex, ind, , , med] = await Promise.all([C.loja.saude.ficha(p), C.loja.saude.exames(p), C.loja.saude.indicadores(p), carregarB(p), carregarC(p), C.loja.saude.medidas(p)]);
     if (p !== S.pessoaId) return;
-    S.ficha = f.ficha; S.itens = f.itens; S.exames = ex; S.inds = ind; S.erro = null;
+    S.ficha = f.ficha; S.itens = f.itens; S.exames = ex; S.inds = ind; S.medidas = med; S.erro = null;
   } catch { S.erro = 'Não consegui carregar a saúde. Verifique a internet.'; }
   S.carregando = false; C.render();
 }
@@ -91,7 +91,7 @@ export function telaSaude() {
   let corpo = '';
   if (S.erro) corpo = `<p class="ferro">${esc(S.erro)}</p>`;
   else if (!m) corpo = '<p class="vazio">Carregando…</p>';
-  else if (S.sub === 'resumo') corpo = telaResumo() + cardPrevencaoResumo();
+  else if (S.sub === 'resumo') corpo = telaResumo() + cardPesoResumo() + cardPrevencaoResumo();
   else if (S.sub === 'prevencao') corpo = telaPrevencao();
   else if (S.sub === 'vacinas') corpo = telaVacinas();
   else if (S.sub === 'consultas') corpo = telaConsultas();
@@ -107,11 +107,59 @@ export function telaSaude() {
     <input type="file" id="sd-arq" accept="application/pdf,image/*" multiple hidden>`;
 }
 
+// ----- Medidas (altura na ficha; peso ao longo do tempo)
+const ultimoPeso = () => S.medidas[S.medidas.length - 1] || null;
+/** IMC só como número (peso ÷ altura²), sem classificar. */
+const imc = () => { const p = ultimoPeso(), a = S.ficha?.altura_cm; return p && a ? num(Math.round((p.peso_kg / ((a / 100) ** 2)) * 10) / 10) : null; };
+export function cardPesoResumo() {
+  const p = ultimoPeso();
+  return `<section class="fbox"><div class="sd-cab"><h2>Peso</h2><button type="button" class="pilula" data-acao="sd-peso">+ Peso</button></div>
+    ${p ? `<p class="sd-peso"><b>${num(p.peso_kg)} kg</b> <span class="fmuted">em ${dataBR(p.data)}${S.ficha?.altura_cm ? ` · ${num(S.ficha.altura_cm)} cm · IMC ${imc()}` : ''}</span></p>` : '<p class="vazio">Nenhum peso registrado.</p>'}</section>`;
+}
+function cardMedidas() {
+  const p = ultimoPeso();
+  return `<section class="fbox"><h2>Medidas</h2>
+    <div class="duas"><label class="campo"><span>Altura (cm)</span><input id="sd-altura" type="number" inputmode="decimal" min="30" max="250" step="0.5" value="${esc(S.ficha?.altura_cm ?? '')}" placeholder="Ex.: 175"></label>
+      <div class="campo"><span>Peso</span><button type="button" class="pilula sd-btn" data-acao="sd-peso">${p ? `${num(p.peso_kg)} kg · +` : '+ Registrar peso'}</button></div></div>
+    ${p ? `<p class="fsub" style="margin:0">Último em ${dataBR(p.data)}${imc() ? ` · IMC ${imc()} (peso ÷ altura²)` : ''} · <button type="button" class="sd-link" data-acao="sd-pesos">histórico (${S.medidas.length})</button></p>` : ''}
+    <p class="fsub" style="margin:6px 0 0">Bioimpedância: envie em Exames como foto ou PDF; as medidas entram na evolução dos indicadores.</p></section>`;
+}
+function abrirPeso() {
+  const hoje = new Date(); const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+  C.abrirFolha(`<form class="form-conf" novalidate><div class="alca"></div><h2 style="margin:0 0 10px">Peso · ${esc(membroAtual().apelido || '')}</h2>
+    <div class="duas"><label class="campo"><span>Peso (kg)</span><input name="peso" inputmode="decimal" placeholder="Ex.: 78,4" autocomplete="off"></label>
+      <label class="campo"><span>Data</span><input type="date" name="data" value="${iso}"></label></div>
+    <div class="acoes"><span></span><button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
+    const f = folha.querySelector('form');
+    f.peso.focus();
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const v = lerNumero(f.peso.value);
+      if (v == null || v < 1 || v > 400) return C.toast('Digite o peso em kg (ex.: 78,4).');
+      try { await C.loja.saude.salvarMedida({ pessoa_id: S.pessoaId, peso_kg: v, data: f.data.value || iso }); C.fecharFolha(); C.toast('Peso salvo'); carregarSaude(); }
+      catch { C.toast('Não consegui salvar.'); }
+    });
+  });
+}
+function abrirPesos() {
+  C.abrirFolha(`<div class="alca"></div><h2 style="margin:0 0 6px">Histórico de peso</h2>
+    <ul class="sd-pesos">${S.medidas.slice().reverse().map((m) => `<li class="sd-res"><span><b>${num(m.peso_kg)} kg</b> <small class="fmuted">${dataBR(m.data)}</small></span>
+      <button type="button" class="icone" data-p="rm" data-id="${esc(m.id)}" aria-label="Apagar">×</button></li>`).join('')}</ul>`, (folha) => {
+    folha.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-p="rm"]'); if (!b) return;
+      if (!confirm('Apagar este registro de peso?')) return;
+      try { await C.loja.saude.excluirMedida(b.dataset.id); S.medidas = S.medidas.filter((m) => m.id !== b.dataset.id); b.closest('li').remove(); carregarSaude(); }
+      catch { C.toast('Não consegui apagar.'); }
+    });
+  });
+}
+
 // ----- Ficha
 function telaFicha() {
   const f = S.ficha || {};
   let h = `<section class="fbox"><div class="sd-linha-sangue"><h2>Tipo sanguíneo</h2>
     <select id="sd-sangue" aria-label="Tipo sanguíneo"><option value="">—</option>${SANGUE.map((s) => `<option${f.tipo_sanguineo === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div></section>`;
+  h += cardMedidas();
   for (const c of CATS) {
     const lista = S.itens.filter((i) => i.categoria === c.cat);
     h += `<section class="fbox"><div class="sd-cab"><h2>${c.titulo}</h2>
@@ -185,10 +233,10 @@ function abrirItem(cat, item) {
 // ----- Exames
 function telaExames() {
   let h = `<section class="fbox sd-novo"><h2>Novo exame</h2>
-    <p class="fsub" style="margin:0 0 10px">Foto (várias páginas viram um exame só) ou PDF. A IA lê e você confere antes de salvar.</p>
+    <p class="fsub" style="margin:0 0 10px">Sangue, imagem, laudos e bioimpedância. Foto (várias páginas viram um exame só) ou PDF; a IA lê e você confere antes de salvar.</p>
     <div class="duas"><button type="button" class="primario" data-acao="sd-foto">📷 Foto</button>
     <button type="button" class="pilula sd-btn" data-acao="sd-arq">📄 PDF ou imagem</button></div>
-    ${S.inds.length ? '<button type="button" class="pilula sd-btn" data-acao="sd-sub" data-sub="indicadores" style="margin-top:8px;width:100%">📈 Evolução dos indicadores</button>' : ''}</section>`;
+    ${S.inds.length || S.medidas.length ? '<button type="button" class="pilula sd-btn" data-acao="sd-sub" data-sub="indicadores" style="margin-top:8px;width:100%">📈 Evolução dos indicadores</button>' : ''}</section>`;
   if (!S.exames.length) return `${h}<p class="vazio" style="margin-top:14px">Nenhum exame ainda.</p>`;
   h += `<section class="fbox"><h2>Exames <span class="cont">${S.exames.length}</span></h2><ul class="sd-lista">${S.exames.map((e) => `
     <li><button type="button" data-acao="sd-exame" data-id="${esc(e.id)}">
@@ -423,7 +471,9 @@ async function abrirConferencia(exame, ia, existentes) {
 // ----- Indicadores
 function series() {
   const mapa = new Map();
-  for (const x of S.inds) {
+  // peso registrado à mão entra junto com o "Peso" das bioimpedâncias
+  const pesos = S.medidas.map((m) => ({ id: m.id, exame_id: null, nome_padronizado: 'Peso', valor: Number(m.peso_kg), unidade: 'kg', data: m.data, ref_min: null, ref_max: null }));
+  for (const x of [...S.inds, ...pesos]) {
     if (!mapa.has(x.nome_padronizado)) mapa.set(x.nome_padronizado, []);
     mapa.get(x.nome_padronizado).push(x);
   }
@@ -431,7 +481,7 @@ function series() {
   return mapa;
 }
 function telaIndicadores() {
-  if (!S.inds.length) return '<p class="vazio" style="margin-top:14px">Os indicadores aparecem aqui depois que um exame for conferido.</p>';
+  if (!S.inds.length && !S.medidas.length) return '<p class="vazio" style="margin-top:14px">Os indicadores aparecem aqui depois que um exame for conferido.</p>';
   const busca = S.busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const linhas = [...series()].filter(([n]) => !busca || n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(busca))
     .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
@@ -463,7 +513,8 @@ function telaIndicador(nome) {
     <section class="fbox"><h2>${esc(nome)}</h2>
       ${grafico(doGrafico, ult)}
       ${outras.length ? `<p class="sd-obs-ia">⚠ Há valores em outra unidade (${esc(outras.join(', '))}); eles não entram no gráfico e nada é convertido.</p>` : ''}
-      <p class="fsub">Faixa ao fundo: a referência impressa no exame mais recente${unidade ? ` (${esc(unidade)})` : ''}.</p>
+      ${ult?.ref_min != null || ult?.ref_max != null ? `<p class="fsub">Faixa ao fundo: a referência impressa no exame mais recente${unidade ? ` (${esc(unidade)})` : ''}.</p>` : ''}
+      ${nome === 'Peso' && S.medidas.length ? '<p class="fsub">Inclui os pesos registrados à mão e os das bioimpedâncias.</p>' : ''}
     </section>
     <section class="fbox"><h2>Resultados</h2><ul class="sd-lista">${l.slice().reverse().map((x) => `<li class="sd-res">
       <span><b>${x.valor != null ? num(x.valor) : esc(x.valor_texto || '—')}</b> ${esc(x.unidade || '')}<br><small class="fmuted">${esc([dataBR(x.data) || 'sem data', exames.get(x.exame_id)?.laboratorio].filter(Boolean).join(' · '))}</small></span>
@@ -519,6 +570,8 @@ export function acaoSaude(acao, b) {
     case 'sd-ind': S.indSel = b.dataset.nome; C.render(); window.scrollTo(0, 0); break;
     case 'sd-ind-voltar': S.indSel = null; C.render(); break;
     case 'sd-menu': abrirMenuSaude(); break;
+    case 'sd-peso': abrirPeso(); break;
+    case 'sd-pesos': abrirPesos(); break;
   }
 }
 
@@ -589,7 +642,7 @@ function imprimirDossie(secs, de, ate, nomesInd) {
   const agora = new Date();
   const geradoEm = `${String(agora.getDate()).padStart(2, '0')}/${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
   let h = `<header class="dz-cab"><div><p class="dz-marca">Life OS · Dossiê de saúde</p><h1>${esc(m.nome)}</h1>
-    <p>Período: ${dataBR(de)} a ${dataBR(ate)}${f.tipo_sanguineo && secs.has('ficha') ? ` · Tipo sanguíneo: <b>${esc(f.tipo_sanguineo)}</b>` : ''}</p></div></header>`;
+    <p>Período: ${dataBR(de)} a ${dataBR(ate)}${f.tipo_sanguineo && secs.has('ficha') ? ` · Tipo sanguíneo: <b>${esc(f.tipo_sanguineo)}</b>` : ''}${secs.has('ficha') && f.altura_cm ? ` · Altura: <b>${num(f.altura_cm)} cm</b>` : ''}${secs.has('ficha') && ultimoPeso() ? ` · Peso: <b>${num(ultimoPeso().peso_kg)} kg</b> (${dataBR(ultimoPeso().data)})` : ''}</p></div></header>`;
   if (secs.has('alergias')) h += `<section><h2>Alergias</h2>${ul(lista('alergia'), 'Nenhuma alergia registrada.')}</section>`;
   if (secs.has('medicamentos')) {
     const emUso = S.meds.filter((x) => x.status === 'em_uso');
@@ -656,7 +709,7 @@ async function exportar() {
     const exportado_em = new Date().toISOString();
     zip.file('prontuario.json', JSON.stringify({
       exportado_em, pessoa: { nome: m.nome, apelido: m.apelido }, ficha: S.ficha, itens: S.itens, exames: S.exames, indicadores: S.inds,
-      medicamentos: S.meds, consultas: S.consultas, convenios: S.convenios, medicos: S.medicos,
+      medicamentos: S.meds, consultas: S.consultas, convenios: S.convenios, medicos: S.medicos, medidas: S.medidas, prevencao: S.prevencao, vacinas: S.vacinas,
       agenda_saude: S.itensS.filter((i) => i.status !== 'cancelado'),
     }, null, 2));
     const seguro = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(0, 60);
@@ -713,6 +766,13 @@ async function salvarObs() {
 async function aoMudar(ev) {
   if (mudancaSaudeB(ev)) return;
   const el = ev.target;
+  if (el.id === 'sd-altura') {
+    const v = el.value === '' ? null : lerNumero(el.value);
+    if (v != null && (v < 30 || v > 250)) return C.toast('Altura em centímetros (ex.: 175).');
+    try { S.ficha = await C.loja.saude.salvarFicha(S.pessoaId, { altura_cm: v }); C.toast('Altura salva'); C.render(); }
+    catch { C.toast('Não consegui salvar.'); }
+    return;
+  }
   if (el.id === 'sd-sangue') {
     try { S.ficha = await C.loja.saude.salvarFicha(S.pessoaId, { tipo_sanguineo: el.value || null }); C.toast('Tipo sanguíneo salvo'); }
     catch { C.toast('Não consegui salvar.'); }

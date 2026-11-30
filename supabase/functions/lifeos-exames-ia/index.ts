@@ -43,6 +43,10 @@ Regras obrigatórias:
   "Colesterol total"). Se a lista de nomes já usados pela família trouxer o mesmo indicador, use exatamente aquele nome.
 - Exames de imagem e laudos descritivos: em "resumo_laudo", copie literalmente os trechos de achados e de
   conclusão/impressão do laudo, sem reescrever nem acrescentar nada. Nesses casos "indicadores" pode ficar vazio.
+- Bioimpedância (InBody, Tanita, balança de bioimpedância etc.): use tipo "bioimpedancia" e lance CADA medida impressa
+  como indicador, com nomes curtos e estáveis, por exemplo: "Peso", "Gordura corporal (%)", "Massa de gordura",
+  "Massa muscular esquelética", "Massa magra", "Água corporal total", "Gordura visceral", "Taxa metabólica basal", "IMC".
+  Copie as faixas só se estiverem impressas. Não comente nem avalie a composição corporal.
 - Várias fotos ou páginas podem ser do mesmo exame: junte tudo num resultado só, sem repetir indicadores.
 - "data_exame": data da coleta ou realização (AAAA-MM-DD). Se não houver, use a data de emissão; se nenhuma, nulo.`;
 
@@ -53,7 +57,7 @@ const ESQUEMA = {
   required: ['titulo_sugerido', 'tipo', 'data_exame', 'laboratorio', 'medico_solicitante', 'resumo_laudo', 'indicadores', 'avisos'],
   properties: {
     titulo_sugerido: { type: 'string' },
-    tipo: { type: 'string', enum: ['laboratorial', 'imagem', 'laudo', 'outro'] },
+    tipo: { type: 'string', enum: ['laboratorial', 'imagem', 'laudo', 'bioimpedancia', 'outro'] },
     data_exame: nulo('string'),
     laboratorio: nulo('string'),
     medico_solicitante: nulo('string'),

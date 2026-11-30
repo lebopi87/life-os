@@ -270,6 +270,9 @@ function saudeSupabase(sb) {
       if (caminhos.length) ok(await sb.storage.from('saude').remove(caminhos));
       ok(await sb.from('lifeos_consultas').delete().eq('id', c.id));
     },
+    async medidas(pessoaId) { return ok(await sb.from('lifeos_medidas').select('*').eq('pessoa_id', pessoaId).order('data')); },
+    async salvarMedida(row) { return ok(await sb.from('lifeos_medidas').insert(row).select().single()); },
+    async excluirMedida(id) { ok(await sb.from('lifeos_medidas').delete().eq('id', id)); },
     async prevencao(pessoaId) { return ok(await sb.from('lifeos_prevencao').select('*').eq('pessoa_id', pessoaId).order('cuidado')); },
     async salvarPrevencao(row) {
       const q = row.id ? sb.from('lifeos_prevencao').update(row).eq('id', row.id) : sb.from('lifeos_prevencao').insert(row);
@@ -318,7 +321,7 @@ function saudeSupabase(sb) {
       const unicos = [...new Set(caminhos)];
       for (let i = 0; i < unicos.length; i += 100) ok(await sb.storage.from('saude').remove(unicos.slice(i, i + 100)));
       // registros (os gatilhos tiram da agenda os lembretes futuros)
-      for (const t of ['lifeos_medicamentos', 'lifeos_consultas', 'lifeos_vacinas', 'lifeos_prevencao', 'lifeos_convenios']) {
+      for (const t of ['lifeos_medicamentos', 'lifeos_consultas', 'lifeos_vacinas', 'lifeos_prevencao', 'lifeos_convenios', 'lifeos_medidas']) {
         ok(await sb.from(t).delete().eq('pessoa_id', membro.id));
       }
       ok(await sb.from('lifeos_exames').delete().eq('pessoa_id', membro.id));
@@ -369,6 +372,11 @@ function saudeDemo() {
     { id: id(), pessoa_id: 'm1', cuidado: 'Dentista', periodicidade_meses: 6, orientado_por: null, ultimo_realizado: '2026-03-01', gatilho_tipo: 'manual' },
     { id: id(), pessoa_id: 'm1', cuidado: 'Dermatologista', periodicidade_meses: null, orientado_por: null, ultimo_realizado: null, gatilho_tipo: 'consulta_especialidade', gatilho_valor: 'Dermatologia' },
   ];
+  const medidas = [
+    { id: id(), pessoa_id: 'm1', data: '2026-06-01', peso_kg: 81.2 }, { id: id(), pessoa_id: 'm1', data: '2026-08-15', peso_kg: 79.6 },
+    { id: id(), pessoa_id: 'm1', data: '2026-10-20', peso_kg: 78.4 },
+  ];
+  fichas.m1.altura_cm = 178;
   const vacs = [
     { id: id(), pessoa_id: 'm1', vacina: 'Influenza', dose: 'Dose anual', data: '2026-04-20', local: 'UBS Exemplo', lote: 'ABC123', proxima_dose: '2027-04-20', comprovante: [] },
     { id: id(), pessoa_id: 'm1', vacina: 'Hepatite B', dose: '2ª dose', data: '2026-09-01', local: 'Clínica Exemplo', lote: null, proxima_dose: '2027-03-01', comprovante: [] },
@@ -448,6 +456,9 @@ function saudeDemo() {
       return { ...c };
     },
     async excluirConsulta(c) { consultas.splice(consultas.findIndex((x) => x.id === c.id), 1); },
+    async medidas(p) { return medidas.filter((x) => x.pessoa_id === p).sort((a, b) => a.data.localeCompare(b.data)).map((x) => ({ ...x })); },
+    async salvarMedida(row) { const n = { ...row, id: id() }; medidas.push(n); return n; },
+    async excluirMedida(i) { medidas.splice(medidas.findIndex((x) => x.id === i), 1); },
     async prevencao(p) {
       return prev.filter((x) => x.pessoa_id === p).map((x) => {
         let proximo = null;
@@ -465,7 +476,7 @@ function saudeDemo() {
     async excluirMedicamento(m) { meds.splice(meds.findIndex((x) => x.id === m.id), 1); },
     async excluirProntuario(m) {
       delete fichas[m.id];
-      for (const arr of [itens, exames, inds, meds, consultas, convenios, itensS]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
+      for (const arr of [itens, exames, inds, meds, consultas, convenios, itensS, medidas]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pessoa_id === m.id) arr.splice(i, 1);
     },
   };
 }
