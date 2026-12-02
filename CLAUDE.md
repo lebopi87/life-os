@@ -40,4 +40,6 @@ Legibilidade vem primeiro: no módulo Saúde e em listas, manter o texto calmo e
 - Contraste (WCAG AA): texto pequeno só em marrom (#4A2412 ou #7A3B1D) sobre creme, trilho ou sol.
   O laranja #C8501E fica para bordas, anéis, ícones e textos grandes; #EE8A2B e #F5C044 só como preenchimento.
 - Enquanto a migração não termina, o tema é uma prévia: liga com `?tema=sol` ou pelo menu ⋯, e vale tela por tela
-  (hoje só a tela inicial). Ao terminar todos os módulos, o tema vira o padrão e substitui `visual.css`.
+  (as telas já migradas ficam em `TELAS_SOL`, em `app.js`; o app marca `<body data-sol>` nelas).
+  Regras do tema começam por `:root[data-tema="sol"] body[data-sol]`, para vencer as do visual anterior.
+  Ao terminar todos os módulos, o tema vira o padrão e substitui `visual.css`.

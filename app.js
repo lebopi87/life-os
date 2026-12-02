@@ -212,7 +212,7 @@ function telaSemana() {
     ? `${ini.getDate()} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`
     : `${ini.getDate()} ${MESES_CURTOS[ini.getMonth()]} – ${fim.getDate()} ${MESES_CURTOS[fim.getMonth()]}`;
   const linhas = doIntervalo(ymd(ini), ymd(fim));
-  let html = cabecalho(titulo, 'Agenda', navPeriodo('semana')) + segAgenda('semana');
+  let html = LISTRAS + cabecalho(titulo, 'Agenda', navPeriodo('semana')) + segAgenda('semana');
   const h = hojeY();
   for (let k = 0; k < 7; k++) {
     const d = somaDias(ini, k), dy = ymd(d);
@@ -235,6 +235,7 @@ function telaMes() {
   for (const l of linhas) (porDia[l.dia] ||= []).push(l);
   const h = hojeY();
   let html = cabecalho(`${MESES[m]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`, 'Agenda', navPeriodo('mes')) + segAgenda('mes');
+  html = LISTRAS + html;
   html += `<div class="grade" role="grid"><div class="gcab">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => `<span>${d[0].toUpperCase()}</span>`).join('')}</div><div class="gdias">`;
   for (let k = 0; k < 42; k++) {
     const d = somaDias(ini, k), dy = ymd(d);
@@ -276,9 +277,14 @@ function montarCasca() {
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}${DEFS}`;
 }
 
+const TELAS_SOL = new Set(['hoje', 'semana', 'mes']); // telas já no tema Pôr do sol
+const LISTRAS = '<div class="sol-listras cima" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 function render() {
   const tela = document.getElementById('tela');
   if (!tela) return;
+  // tema Pôr do sol: vale só nas telas já migradas
+  const solAntes = document.body.hasAttribute('data-sol');
+  document.body.toggleAttribute('data-sol', temaSol() && visualNovo() && TELAS_SOL.has(st.tela));
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
   document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
   const abrindo = st.tela === 'hoje' && temaSol() && visualNovo() && !st.aberturaIni;
@@ -287,6 +293,10 @@ function render() {
   tela.classList.toggle('sol-abertura', st.tela === 'hoje' && passou < 2.2);
   tela.style.setProperty('--sol-passou', `${Math.min(passou, 9).toFixed(2)}s`);
   if (abrindo) setTimeout(() => tela.classList.remove('sol-abertura'), 2300);
+  // troca de tela: rápida e discreta
+  tela.classList.toggle('sol-troca', document.body.hasAttribute('data-sol') && st.telaAnterior !== st.tela && !!st.telaAnterior);
+  if (!solAntes || st.telaAnterior !== st.tela) setTimeout(() => tela.classList.remove('sol-troca'), 400);
+  st.telaAnterior = st.tela;
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
     : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : st.tela === 'pets' ? telaPets() : telaMes();
   if (st.tela === 'hoje' && passou < 1.2) contarNumeros(tela);

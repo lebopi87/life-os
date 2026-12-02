@@ -1,7 +1,7 @@
 /* =====================================================================
    Life OS — TEMA "PÔR DO SOL" (retrô anos 70). Arquivo de tema central.
    Toda cor, fonte, borda, raio e movimento do tema sai daqui (ver CLAUDE.md).
-   Prévia: vale com <html data-tema="sol">, tela por tela (por enquanto só a tela inicial).
+   Prévia: vale com <html data-tema="sol">; o app marca <body data-sol> nas telas já migradas (TELAS_SOL em app.js).
    ===================================================================== */
 
 :root[data-tema="sol"] {
@@ -51,30 +51,30 @@
 /* =====================================================================
    TELA INICIAL (Hoje)
    ===================================================================== */
-:root[data-tema="sol"] body[data-tela="hoje"] {
+:root[data-tema="sol"] body[data-sol] {
   background: var(--sol-fundo); color: var(--sol-texto); font-family: var(--sol-fonte);
   --v-texto: var(--sol-texto); --v-texto-2: var(--sol-texto-2); --v-campo: var(--sol-trilho);
   --texto: var(--sol-texto); --texto-2: var(--sol-texto-2); --primaria: var(--sol-destaque);
 }
-:root[data-tema="sol"] body[data-tela="hoje"]::before { display: none; }   /* sem o fundo desfocado do visual anterior */
-:root[data-tema="sol"] body[data-tela="hoje"] ::selection { background: var(--sol-sol); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol]::before { display: none; }   /* sem o fundo desfocado do visual anterior */
+:root[data-tema="sol"] body[data-sol] ::selection { background: var(--sol-sol); color: var(--sol-marrom); }
 
 /* ---- listras: 4 no topo, 3 no rodapé ---- */
 .sol-listras { display: none; }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-listras { display: flex; flex-direction: column; pointer-events: none; }
+:root[data-tema="sol"] body[data-sol] .sol-listras { display: flex; flex-direction: column; pointer-events: none; }
 .sol-listras i { display: block; height: var(--sol-listra-alt); transform-origin: left center; }
 .sol-listras i:nth-child(1) { background: var(--sol-listra-1); }
 .sol-listras i:nth-child(2) { background: var(--sol-listra-2); }
 .sol-listras i:nth-child(3) { background: var(--sol-listra-3); }
 .sol-listras i:nth-child(4) { background: var(--sol-listra-4); }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-listras.cima { margin: 0 -16px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-listras.rodape { position: absolute; left: 0; right: 0; top: 0; }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-listras.rodape i { height: 4px; }
+:root[data-tema="sol"] body[data-sol] .sol-listras.cima { margin: 0 -16px; }
+:root[data-tema="sol"] body[data-sol] .sol-listras.rodape { position: absolute; left: 0; right: 0; top: 0; }
+:root[data-tema="sol"] body[data-sol] .sol-listras.rodape i { height: 4px; }
 
 /* ---- cabeçalho com o sol atrás do título ---- */
 .sol-cab { display: none; }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-cab-padrao { display: none; }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-cab {
+:root[data-tema="sol"] body[data-sol] .vh-cab-padrao { display: none; }
+:root[data-tema="sol"] body[data-sol] .sol-cab {
   display: flex; position: relative; align-items: flex-end; justify-content: space-between; gap: 12px;
   padding: 34px 0 14px; isolation: isolate;
 }
@@ -82,145 +82,145 @@
   position: absolute; z-index: -1; right: 6px; bottom: 14px; width: 168px; height: 84px;
   background: var(--sol-sol); border-radius: 168px 168px 0 0; transform-origin: 50% 100%;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-cab h1 {
+:root[data-tema="sol"] body[data-sol] .sol-cab h1 {
   margin: 0; font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 34px; line-height: 1.08;
   letter-spacing: 0; color: var(--sol-marrom); text-wrap: balance;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-cab h1 span { display: block; }
-:root[data-tema="sol"] body[data-tela="hoje"] .sol-cab .icone { color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); background: var(--sol-creme); }
+:root[data-tema="sol"] body[data-sol] .sol-cab h1 span { display: block; }
+:root[data-tema="sol"] body[data-sol] .sol-cab .icone { color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); background: var(--sol-creme); }
 
 /* ---- foto da família: cartão de contorno, título fora dela ---- */
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-foto {
+:root[data-tema="sol"] body[data-sol] .vh-foto {
   height: 200px; margin: 4px 0 0; border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio);
   box-shadow: none; background: var(--sol-trilho);
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-foto::after,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-foto-txt,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-foto-menu { display: none; }
+:root[data-tema="sol"] body[data-sol] .vh-foto::after,
+:root[data-tema="sol"] body[data-sol] .vh-foto-txt,
+:root[data-tema="sol"] body[data-sol] .vh-foto-menu { display: none; }
 
 /* ---- semana em pílulas: hoje é o sol ---- */
-:root[data-tema="sol"] body[data-tela="hoje"] .v-semana { gap: 6px; margin-top: 16px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia {
+:root[data-tema="sol"] body[data-sol] .v-semana { gap: 6px; margin-top: 16px; }
+:root[data-tema="sol"] body[data-sol] .v-dia {
   background: transparent; box-shadow: none; border: var(--sol-borda) solid var(--sol-trilho); padding: 7px 0 6px;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia small { color: var(--sol-texto-2); font-weight: 500; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 18px; color: var(--sol-marrom); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia i.tem { background: var(--sol-destaque); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.passado { opacity: 1; border-style: dashed; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.passado b { color: var(--sol-texto-2); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.hoje { background: var(--sol-sol); border-color: var(--sol-marrom); box-shadow: none; opacity: 1; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.hoje small,
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.hoje b { color: var(--sol-marrom); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-dia.hoje i.tem { background: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-dia small { color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .v-dia b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 18px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-dia i.tem { background: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .v-dia.passado { opacity: 1; border-style: dashed; }
+:root[data-tema="sol"] body[data-sol] .v-dia.passado b { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .v-dia.hoje { background: var(--sol-sol); border-color: var(--sol-marrom); box-shadow: none; opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .v-dia.hoje small,
+:root[data-tema="sol"] body[data-sol] .v-dia.hoje b { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-dia.hoje i.tem { background: var(--sol-marrom); }
 
 /* ---- cartões: contorno marrom de 2px, cantos de 16px, sem sombra ---- */
-:root[data-tema="sol"] body[data-tela="hoje"] .v-card,
-:root[data-tema="sol"] body[data-tela="hoje"] .rotina {
+:root[data-tema="sol"] body[data-sol] .v-card,
+:root[data-tema="sol"] body[data-sol] .rotina {
   background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio);
   box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-card { margin-top: 14px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-cab h2 { font-family: var(--sol-fonte); font-weight: 500; font-size: 16px; color: var(--sol-marrom); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd { border-radius: 50%; border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-card { margin-top: 14px; }
+:root[data-tema="sol"] body[data-sol] .v-cab h2 { font-family: var(--sol-fonte); font-weight: 500; font-size: 16px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-qd { border-radius: 50%; border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); }
 /* cada cartão com a sua cor de listra, para não ficarem iguais */
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd.v-azul { background: var(--sol-sol); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd.v-coral { background: var(--sol-trilho); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd.v-verde { background: var(--sol-listra-3); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd.v-ciano { background: var(--sol-trilho); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-qd.v-ambar { background: var(--sol-sol); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-mais { border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); border-radius: 50%; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-link { color: var(--sol-listra-1); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .cont { color: var(--sol-texto-2); }
-:root[data-tema="sol"] body[data-tela="hoje"] h3 { color: var(--sol-texto-2); font-weight: 500; letter-spacing: .06em; }
+:root[data-tema="sol"] body[data-sol] .v-qd.v-azul { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .v-qd.v-coral { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .v-qd.v-verde { background: var(--sol-listra-3); }
+:root[data-tema="sol"] body[data-sol] .v-qd.v-ciano { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .v-qd.v-ambar { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .v-mais { border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); border-radius: 50%; }
+:root[data-tema="sol"] body[data-sol] .v-link { color: var(--sol-listra-1); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+:root[data-tema="sol"] body[data-sol] .cont { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] h3 { color: var(--sol-texto-2); font-weight: 500; letter-spacing: .06em; }
 
 /* Finanças: cartão com as 4 listras no topo */
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-card-botao[data-acao="abrir-fin"] {
+:root[data-tema="sol"] body[data-sol] .vh-card-botao[data-acao="abrir-fin"] {
   padding-top: calc(var(--sol-esp-4) + 4 * 4px); background:
     linear-gradient(to bottom, var(--sol-listra-1) 0 4px, var(--sol-listra-2) 4px 8px, var(--sol-listra-3) 8px 12px, var(--sol-listra-4) 12px 16px, transparent 16px)
     top / 100% 16px no-repeat, var(--sol-cartao);
 }
 
 /* números grandes em Shrikhand */
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-num-txt .grande,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-compras .grande,
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel-txt b {
+:root[data-tema="sol"] body[data-sol] .vh-num-txt .grande,
+:root[data-tema="sol"] body[data-sol] .vh-compras .grande,
+:root[data-tema="sol"] body[data-sol] .v-anel-txt b {
   font-family: var(--sol-fonte-titulo); font-weight: 400; letter-spacing: 0; color: var(--sol-marrom);
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-num-txt .grande { font-size: 26px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-num-txt .grande small { font-family: var(--sol-fonte); color: var(--sol-texto-2); }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-compras .grande { font-size: 38px; line-height: 1; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel-txt b { font-size: 19px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel-txt small,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-sub,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-mini-lista,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-dupla small,
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-resumo-txt span { color: var(--sol-texto-2); }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-resumo-txt b { font-weight: 500; font-size: 16px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-prox .ic { color: var(--sol-destaque); }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-selo { border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); font-weight: 500; }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-selo.pos { background: var(--sol-sol); }
-:root[data-tema="sol"] body[data-tela="hoje"] .vh-selo.neg { background: var(--sol-trilho); color: var(--sol-alerta); border-color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .vh-num-txt .grande { font-size: 26px; }
+:root[data-tema="sol"] body[data-sol] .vh-num-txt .grande small { font-family: var(--sol-fonte); color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .vh-compras .grande { font-size: 38px; line-height: 1; }
+:root[data-tema="sol"] body[data-sol] .v-anel-txt b { font-size: 19px; }
+:root[data-tema="sol"] body[data-sol] .v-anel-txt small,
+:root[data-tema="sol"] body[data-sol] .vh-sub,
+:root[data-tema="sol"] body[data-sol] .vh-mini-lista,
+:root[data-tema="sol"] body[data-sol] .vh-dupla small,
+:root[data-tema="sol"] body[data-sol] .vh-resumo-txt span { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .vh-resumo-txt b { font-weight: 500; font-size: 16px; }
+:root[data-tema="sol"] body[data-sol] .vh-prox .ic { color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .vh-selo { border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .vh-selo.pos { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .vh-selo.neg { background: var(--sol-trilho); color: var(--sol-alerta); border-color: var(--sol-alerta); }
 
 /* anel: trilho creme-escuro, valor no laranja de destaque */
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel-trilho { stroke: var(--sol-trilho); }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel-valor { stroke: var(--sol-destaque); animation: none; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-anel.alerta .v-anel-valor { stroke: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .v-anel-trilho { stroke: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .v-anel-valor { stroke: var(--sol-destaque); animation: none; }
+:root[data-tema="sol"] body[data-sol] .v-anel.alerta .v-anel-valor { stroke: var(--sol-alerta); }
 
 /* barra listrada nas cores das listras */
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra { height: 12px; background: var(--sol-trilho); border-radius: 999px; overflow: hidden; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra i,
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra.v-ambar i,
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra.v-coral i { background: var(--sol-listrado); border-radius: 999px; transform-origin: left center; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra em { background: var(--sol-marrom); top: 0; bottom: 0; width: 3px; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra { overflow: visible; }
-:root[data-tema="sol"] body[data-tela="hoje"] .v-barra.v-coral { outline: var(--sol-borda) solid var(--sol-alerta); outline-offset: 1px; }
+:root[data-tema="sol"] body[data-sol] .v-barra { height: 12px; background: var(--sol-trilho); border-radius: 999px; overflow: hidden; }
+:root[data-tema="sol"] body[data-sol] .v-barra i,
+:root[data-tema="sol"] body[data-sol] .v-barra.v-ambar i,
+:root[data-tema="sol"] body[data-sol] .v-barra.v-coral i { background: var(--sol-listrado); border-radius: 999px; transform-origin: left center; }
+:root[data-tema="sol"] body[data-sol] .v-barra em { background: var(--sol-marrom); top: 0; bottom: 0; width: 3px; }
+:root[data-tema="sol"] body[data-sol] .v-barra { overflow: visible; }
+:root[data-tema="sol"] body[data-sol] .v-barra.v-coral { outline: var(--sol-borda) solid var(--sol-alerta); outline-offset: 1px; }
 
 /* lista do dia: texto calmo, estilo nas bordas */
-:root[data-tema="sol"] body[data-tela="hoje"] .lista { gap: 0; }
-:root[data-tema="sol"] body[data-tela="hoje"] .item {
+:root[data-tema="sol"] body[data-sol] .lista { gap: 0; }
+:root[data-tema="sol"] body[data-sol] .item {
   --cor: var(--sol-destaque); background: transparent; border: 0; border-left: 0; border-radius: 0; box-shadow: none;
   border-top: var(--sol-borda) solid var(--sol-trilho);
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .item:first-child { border-top: 0; }
-:root[data-tema="sol"] body[data-tela="hoje"] .item .titulo { font-weight: 500; color: var(--sol-marrom); }
-:root[data-tema="sol"] body[data-tela="hoje"] .item .meta { color: var(--sol-texto-2); }
-:root[data-tema="sol"] body[data-tela="hoje"] .check::after { border-color: var(--sol-destaque); }
-:root[data-tema="sol"] body[data-tela="hoje"] .feito .check::after { background-color: var(--sol-destaque); }
-:root[data-tema="sol"] body[data-tela="hoje"] .atrasado .meta { color: var(--sol-alerta); font-weight: 500; }
-:root[data-tema="sol"] body[data-tela="hoje"] .prio { background: var(--sol-listra-3); box-shadow: 0 0 0 2px var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .item:first-child { border-top: 0; }
+:root[data-tema="sol"] body[data-sol] .item .titulo { font-weight: 500; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .item .meta { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .check::after { border-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .feito .check::after { background-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .atrasado .meta { color: var(--sol-alerta); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .prio { background: var(--sol-listra-3); box-shadow: 0 0 0 2px var(--sol-marrom); }
 
 /* rotina */
-:root[data-tema="sol"] body[data-tela="hoje"] .rotina summary { font-weight: 500; }
-:root[data-tema="sol"] body[data-tela="hoje"] .rot li { border-top-color: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .rotina summary { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .rot li { border-top-color: var(--sol-trilho); }
 
 /* botão + flutuante e barra de baixo */
-:root[data-tema="sol"] body[data-tela="hoje"] .fab {
+:root[data-tema="sol"] body[data-sol] .fab {
   background: var(--sol-destaque); color: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); box-shadow: none; border-radius: 50%;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .abas {
+:root[data-tema="sol"] body[data-sol] .abas {
   background: var(--sol-creme); border-top: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-top: 18px;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] .abas button { color: var(--sol-texto-2); font-family: var(--sol-fonte); font-weight: 500; }
-:root[data-tema="sol"] body[data-tela="hoje"] .abas button[aria-current="page"] { color: var(--sol-marrom); }
-:root[data-tema="sol"] body[data-tela="hoje"] .abas button[aria-current="page"] .aba-svg {
+:root[data-tema="sol"] body[data-sol] .abas button { color: var(--sol-texto-2); font-family: var(--sol-fonte); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .abas button[aria-current="page"] { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .abas button[aria-current="page"] .aba-svg {
   background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); box-sizing: content-box;
 }
-:root[data-tema="sol"] body[data-tela="hoje"] :focus-visible { outline: 2px solid var(--sol-destaque); outline-offset: 2px; }
+:root[data-tema="sol"] body[data-sol] :focus-visible { outline: 2px solid var(--sol-destaque); outline-offset: 2px; }
 
 /* aviso rápido */
-:root[data-tema="sol"] body[data-tela="hoje"] #toast { background: var(--sol-marrom); color: var(--sol-creme); border-radius: var(--sol-raio-p); box-shadow: none; font-family: var(--sol-fonte); }
-:root[data-tema="sol"] body[data-tela="hoje"] #toast button { color: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] #toast { background: var(--sol-marrom); color: var(--sol-creme); border-radius: var(--sol-raio-p); box-shadow: none; font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] #toast button { color: var(--sol-sol); }
 
 /* desktop: menu lateral com contorno, listras do rodapé na base do menu */
 @media (min-width: 900px) {
-  :root[data-tema="sol"] body[data-tela="hoje"] .abas { border-right: var(--sol-borda) solid var(--sol-marrom); padding-top: 24px; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-listras.rodape { top: auto; bottom: 0; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-listras.cima { margin: 0; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .vh-foto { height: 260px; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-cab { padding-top: 56px; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-sol { width: 220px; height: 110px; border-radius: 220px 220px 0 0; right: 60px; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-cab h1 { font-size: 44px; }
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-cab h1 span { display: inline; }
+  :root[data-tema="sol"] body[data-sol] .abas { border-right: var(--sol-borda) solid var(--sol-marrom); padding-top: 24px; }
+  :root[data-tema="sol"] body[data-sol] .sol-listras.rodape { top: auto; bottom: 0; }
+  :root[data-tema="sol"] body[data-sol] .sol-listras.cima { margin: 0; }
+  :root[data-tema="sol"] body[data-sol] .vh-foto { height: 260px; }
+  :root[data-tema="sol"] body[data-sol] .sol-cab { padding-top: 56px; }
+  :root[data-tema="sol"] body[data-sol] .sol-sol { width: 220px; height: 110px; border-radius: 220px 220px 0 0; right: 60px; }
+  :root[data-tema="sol"] body[data-sol] .sol-cab h1 { font-size: 44px; }
+  :root[data-tema="sol"] body[data-sol] .sol-cab h1 span { display: inline; }
 }
 
 /* =====================================================================
@@ -228,15 +228,15 @@
    ===================================================================== */
 @media (prefers-reduced-motion: no-preference) {
   /* contínuo: só o sol, respirando bem devagar */
-  :root[data-tema="sol"] body[data-tela="hoje"] .sol-sol { animation: sol-respira var(--sol-respirar) ease-in-out infinite alternate; }
+  :root[data-tema="sol"] body[data-sol] .sol-sol { animation: sol-respira var(--sol-respirar) ease-in-out infinite alternate; }
   @keyframes sol-respira { from { transform: scale(1); } to { transform: scale(1.045); } }
 
   /* ao tocar: mola */
-  :root[data-tema="sol"] body[data-tela="hoje"] .v-card,
-  :root[data-tema="sol"] body[data-tela="hoje"] .v-dia,
-  :root[data-tema="sol"] body[data-tela="hoje"] .fab { transition: transform var(--sol-max) var(--sol-mola); }
-  :root[data-tema="sol"] body[data-tela="hoje"] .v-card:active,
-  :root[data-tema="sol"] body[data-tela="hoje"] .fab:active { transform: scale(.97); transition-duration: .08s; }
+  :root[data-tema="sol"] body[data-sol] .v-card,
+  :root[data-tema="sol"] body[data-sol] .v-dia,
+  :root[data-tema="sol"] body[data-sol] .fab { transition: transform var(--sol-max) var(--sol-mola); }
+  :root[data-tema="sol"] body[data-sol] .v-card:active,
+  :root[data-tema="sol"] body[data-sol] .fab:active { transform: scale(.97); transition-duration: .08s; }
 
   /* abertura (só na primeira vez que a tela inicial aparece). Cada atraso desconta --sol-passou:
      se a tela redesenhar no meio (um cartão que terminou de carregar), a animação continua de onde estava. */
@@ -266,3 +266,130 @@
   .sol-abertura .v-barra i { animation: sol-barra 1.1s var(--sol-saida) both; animation-delay: calc(.45s - var(--p)); }
   @keyframes sol-barra { from { transform: scaleX(0); } }
 }
+
+/* =====================================================================
+   COMUM A TODAS AS TELAS MIGRADAS: cabeçalho, botões, seleção
+   ===================================================================== */
+:root[data-tema="sol"] {
+  --sol-veu: color-mix(in srgb, var(--sol-marrom) 38%, transparent);   /* fundo atrás das folhas */
+  --sol-troca: .2s;                                                      /* troca de tela */
+}
+:root[data-tema="sol"] body[data-sol] .topo { padding-top: 18px; }
+:root[data-tema="sol"] body[data-sol] .topo h1 {
+  font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 30px; line-height: 1.1; letter-spacing: 0; color: var(--sol-marrom);
+}
+:root[data-tema="sol"] body[data-sol] .icone { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .icone:active { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .pilula {
+  background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); font-family: var(--sol-fonte); font-weight: 500;
+}
+:root[data-tema="sol"] body[data-sol] .pilula:active { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .navp .icone { width: 40px; height: 40px; border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .vazio { color: var(--sol-texto-2); }
+
+/* seletor (Semana | Mês e similares): contorno marrom, escolhido em cor de sol */
+:root[data-tema="sol"] body[data-sol] .seg, :root[data-tema="sol"] body[data-sol] .fseg {
+  background: transparent; border: var(--sol-borda) solid var(--sol-marrom); border-radius: 999px; padding: 3px; box-shadow: none;
+}
+:root[data-tema="sol"] body[data-sol] .fseg button { color: var(--sol-texto-2); font-family: var(--sol-fonte); font-weight: 500; border-radius: 999px; }
+:root[data-tema="sol"] body[data-sol] .fseg button[aria-selected="true"],
+:root[data-tema="sol"] body[data-sol] .seg input:checked + span { background: var(--sol-sol); color: var(--sol-marrom); box-shadow: none; }
+:root[data-tema="sol"] body[data-sol] .seg span { color: var(--sol-texto-2); }
+
+/* =====================================================================
+   AGENDA — SEMANA
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .dia {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio);
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 1;
+}
+:root[data-tema="sol"] body[data-sol] .dia.passado { border-style: dashed; opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .dsem { color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .dnum { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 22px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .dia.passado .dnum, :root[data-tema="sol"] body[data-sol] .dia.passado .dsem { opacity: 1; color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .dia.e-hoje { border-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .dia.e-hoje .dnum { background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); padding: 0 12px; }
+:root[data-tema="sol"] body[data-sol] .mais {
+  color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); border-radius: 50%; width: 40px; height: 40px; background: transparent;
+}
+:root[data-tema="sol"] body[data-sol] .mais:active { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .vazio.curto { color: var(--sol-texto-2); }
+
+/* =====================================================================
+   AGENDA — MÊS
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .grade {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio);
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-tema="sol"] body[data-sol] .gcab span { color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .gdia { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .gdia.fora { color: var(--sol-texto-2); font-weight: 400; opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .gdia.fora > span:first-child { text-decoration: none; }
+:root[data-tema="sol"] body[data-sol] .gdia.e-hoje > span:first-child { color: var(--sol-marrom); box-shadow: inset 0 0 0 var(--sol-borda) var(--sol-destaque); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .gdia.sel > span:first-child {
+  background: var(--sol-sol); color: var(--sol-marrom); box-shadow: inset 0 0 0 var(--sol-borda) var(--sol-marrom);
+}
+:root[data-tema="sol"] body[data-sol] .gdia:active > span:first-child { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .p,
+:root[data-tema="sol"] body[data-sol] .p.t-compromisso, :root[data-tema="sol"] body[data-sol] .p.t-tarefa, :root[data-tema="sol"] body[data-sol] .p.t-consulta,
+:root[data-tema="sol"] body[data-sol] .p.t-saude, :root[data-tema="sol"] body[data-sol] .p.t-projeto, :root[data-tema="sol"] body[data-sol] .p.t-pets, :root[data-tema="sol"] body[data-sol] .p.t-aniversario { background: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .p.feito { opacity: .4; }
+:root[data-tema="sol"] body[data-sol] .dia-sel h2 { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 20px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .dia-sel .lista {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio); padding: 0 14px;
+}
+
+/* =====================================================================
+   FOLHAS (novo item, editar, menu) E FORMULÁRIOS
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .veu.vis { background: var(--sol-veu); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-tema="sol"] body[data-sol] .folha {
+  background: var(--sol-creme); color: var(--sol-marrom); font-family: var(--sol-fonte);
+  border: var(--sol-borda) solid var(--sol-marrom); border-bottom: 0; border-radius: var(--sol-raio) var(--sol-raio) 0 0; box-shadow: none;
+}
+:root[data-tema="sol"] body[data-sol] .folha h2 { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .alca { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .texto, :root[data-tema="sol"] body[data-sol] .campo input, :root[data-tema="sol"] body[data-sol] .campo select, :root[data-tema="sol"] body[data-sol] .campo textarea,
+:root[data-tema="sol"] body[data-sol] .quando input, :root[data-tema="sol"] body[data-sol] .form-conf input, :root[data-tema="sol"] body[data-sol] .form-conf select, :root[data-tema="sol"] body[data-sol] .form-conf textarea,
+:root[data-tema="sol"] body[data-sol] .form-item input:not([type="radio"]), :root[data-tema="sol"] body[data-sol] .form-item textarea {
+  background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; border-radius: var(--sol-raio-p);
+  font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] .texto:focus, :root[data-tema="sol"] body[data-sol] input:focus-visible, :root[data-tema="sol"] body[data-sol] select:focus-visible, :root[data-tema="sol"] body[data-sol] textarea:focus-visible {
+  outline: 0; border-color: var(--sol-destaque);
+}
+:root[data-tema="sol"] body[data-sol] ::placeholder { color: var(--sol-texto-2); opacity: .9; }
+:root[data-tema="sol"] body[data-sol] input, :root[data-tema="sol"] body[data-sol] textarea { caret-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .campo { color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .previa { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .previa b { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .mais-opcoes { border-top-color: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .mais-opcoes summary { color: var(--sol-listra-1); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .primario {
+  background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); box-shadow: none;
+  border-radius: var(--sol-raio-p); font-family: var(--sol-fonte); font-weight: 500;
+}
+:root[data-tema="sol"] body[data-sol] .primario:active { background: var(--sol-listra-3); }
+:root[data-tema="sol"] body[data-sol] .perigo { color: var(--sol-listra-1); }
+:root[data-tema="sol"] body[data-sol] .linha-menu { border-top-color: var(--sol-trilho); color: var(--sol-marrom); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .linha-menu.perigo { color: var(--sol-listra-1); }
+:root[data-tema="sol"] body[data-sol] .menu-email, :root[data-tema="sol"] body[data-sol] .fam-tit, :root[data-tema="sol"] body[data-sol] .fam-linha small { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .menu-sub { color: var(--sol-listra-1); }
+:root[data-tema="sol"] body[data-sol] .fam-linha { border-top-color: var(--sol-trilho); }
+@media (min-width: 900px) {
+  :root[data-tema="sol"] body[data-sol] .folha { border-bottom: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio); }
+}
+
+/* troca de tela: rápida e discreta */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-tema="sol"] body[data-sol] #tela.sol-troca { animation: sol-surge var(--sol-troca) var(--sol-saida) both; }
+  @keyframes sol-surge { from { opacity: 0; transform: translateY(6px); } }
+  :root[data-tema="sol"] body[data-sol] .dia, :root[data-tema="sol"] body[data-sol] .pilula, :root[data-tema="sol"] body[data-sol] .primario, :root[data-tema="sol"] body[data-sol] .gdia > span:first-child {
+    transition: transform var(--sol-max) var(--sol-mola), background-color var(--sol-rapido) ease-out;
+  }
+  :root[data-tema="sol"] body[data-sol] .pilula:active, :root[data-tema="sol"] body[data-sol] .primario:active { transform: scale(.96); transition-duration: .08s; }
+}
+
+/* Semana: o período cabe numa linha só */
+:root[data-tema="sol"] body[data-sol][data-tela="semana"] .topo h1 { font-size: 24px; white-space: nowrap; }
