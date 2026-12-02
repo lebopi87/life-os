@@ -19,6 +19,7 @@ const st = {
   google: { conectado: false, email: null },
   membros: [], // família (para mostrar de quem é cada item compartilhado)
   foto: null, // link temporário da foto da família (bucket privado)
+  fotoAjuste: null, // enquadramento da foto: { x, y, zoom } (x/y = ponto focal em %)
   // Finanças (Ritmo): só em memória, buscado na hora ao abrir/atualizar
   fin: { dados: null, carregando: false, erro: null, semAcesso: false, sub: 'mes', mes: null },
 };
@@ -174,7 +175,7 @@ function telaHojeV2() {
     <header class="sol-cab"><span class="sol-sol" aria-hidden="true"></span><h1><span>${diaSemana},</span> <span>${diaMes}</span></h1>
       <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
   let html = cabSol + (st.foto
-    ? `<header class="vh-foto"><img src="${esc(st.foto)}" alt="Foto da família" decoding="async">
+    ? `<header class="vh-foto"><img src="${esc(st.foto)}" alt="Foto da família" decoding="async" style="${estiloFoto(st.fotoAjuste)}">
         <div class="vh-foto-txt"><h1>${tituloHoje}</h1></div>
         <button class="icone vh-foto-menu" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`
     : `<header class="topo vh-cab-padrao"><div><h1>${tituloHoje}</h1></div>
@@ -382,9 +383,69 @@ async function verificarGoogle() {
 async function carregarFoto() {
   const fam = st.membros[0]?.familia_id;
   if (!fam && !loja.demo) return;
-  try { const u = await loja.fotoFamilia(fam); if (u !== st.foto) { st.foto = u; if (st.tela === 'hoje') render(); } }
+  try {
+    const [u, a] = await Promise.all([loja.fotoFamilia(fam), loja.ajusteFoto(fam).catch(() => null)]);
+    if (u !== st.foto || JSON.stringify(a) !== JSON.stringify(st.fotoAjuste)) { st.foto = u; st.fotoAjuste = a; if (st.tela === 'hoje') render(); }
+  }
   catch { /* sem foto: o Hoje fica com o título simples */ }
 }
+/** enquadramento: o ponto focal fica no centro do recorte e o zoom cresce a partir dele */
+function estiloFoto(a) {
+  if (!a) return '';
+  const x = Math.max(0, Math.min(100, +a.x || 50)), y = Math.max(0, Math.min(100, +a.y || 50)), z = Math.max(1, Math.min(3, +a.zoom || 1));
+  return `object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%`;
+}
+
+/** janela de ajuste: arrastar move, pinça / barra / roda do mouse aproximam */
+function abrirAjusteFoto() {
+  const a = { x: 50, y: 30, zoom: 1, ...(st.fotoAjuste || {}) };
+  abrirFolha(`<div class="alca"></div><h2 style="margin:0 0 4px">Ajustar a foto</h2>
+    <p class="fsub" style="margin:0 0 12px">Arraste para posicionar. Aproxime com dois dedos, com a barra ou com a roda do mouse.</p>
+    <div class="vh-foto foto-ajuste" aria-label="Pré-visualização do enquadramento"><img src="${esc(st.foto)}" alt="" draggable="false"></div>
+    <label class="campo" style="margin-top:14px"><span>Zoom</span><input type="range" min="1" max="3" step="0.01" value="${a.zoom}" data-p="zoom" aria-label="Zoom"></label>
+    <div class="acoes"><button type="button" class="pilula" data-p="original">Voltar ao original</button>
+      <button type="button" class="primario" data-p="salvar">Salvar</button></div>`, (folha) => {
+    const quadro = folha.querySelector('.foto-ajuste'), img = quadro.querySelector('img'), barra = folha.querySelector('[data-p="zoom"]');
+    const desenhar = () => { img.style.cssText = estiloFoto(a); barra.value = a.zoom; };
+    desenhar();
+    const toques = new Map();
+    let distIni = 0, zoomIni = 1;
+    quadro.addEventListener('pointerdown', (ev) => {
+      try { quadro.setPointerCapture(ev.pointerId); } catch { /* alguns navegadores recusam; o gesto segue igual */ }
+      toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (toques.size === 2) { const [p, q] = [...toques.values()]; distIni = Math.hypot(p.x - q.x, p.y - q.y); zoomIni = a.zoom; }
+    });
+    quadro.addEventListener('pointermove', (ev) => {
+      const antes = toques.get(ev.pointerId); if (!antes) return;
+      toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (toques.size >= 2) { // pinça
+        const [p, q] = [...toques.values()];
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (distIni) a.zoom = Math.max(1, Math.min(3, +(zoomIni * d / distIni).toFixed(2)));
+      } else { // arrastar: a foto acompanha o dedo, então o ponto focal anda ao contrário
+        const r = quadro.getBoundingClientRect();
+        a.x = Math.max(0, Math.min(100, a.x - ((ev.clientX - antes.x) / r.width) * 100 / a.zoom));
+        a.y = Math.max(0, Math.min(100, a.y - ((ev.clientY - antes.y) / r.height) * 100 / a.zoom));
+      }
+      desenhar();
+    });
+    const soltar = (ev) => { toques.delete(ev.pointerId); if (toques.size < 2) distIni = 0; };
+    quadro.addEventListener('pointerup', soltar); quadro.addEventListener('pointercancel', soltar);
+    quadro.addEventListener('wheel', (ev) => { ev.preventDefault(); a.zoom = Math.max(1, Math.min(3, +(a.zoom - ev.deltaY * 0.002).toFixed(2))); desenhar(); }, { passive: false });
+    barra.addEventListener('input', () => { a.zoom = +barra.value; desenhar(); });
+    folha.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-p]'); if (!b) return;
+      if (b.dataset.p === 'original') { Object.assign(a, { x: 50, y: 30, zoom: 1 }); desenhar(); }
+      if (b.dataset.p === 'salvar') {
+        const final = { x: +a.x.toFixed(1), y: +a.y.toFixed(1), zoom: a.zoom };
+        b.disabled = true;
+        try { await loja.salvarAjusteFoto(st.membros[0]?.familia_id, final); st.fotoAjuste = final; fecharFolha(); render(); toast('Enquadramento salvo ✓'); }
+        catch { b.disabled = false; toast('Não consegui salvar o enquadramento.'); }
+      }
+    });
+  });
+}
+
 function irPara(tela) { st.tela = tela; guardar('tela', tela); render(); window.scrollTo(0, 0); }
 function irParaSaude(item, opcoes) {
   st.tela = 'saude'; guardar('tela', 'saude'); render(); window.scrollTo(0, 0);
@@ -436,7 +497,7 @@ function abrirMenu() {
     ${loja.demo ? '' : '<div id="menu-familia"><p class="menu-sub">Família…</p></div>'}
     ${blocoGoogle}
     <label class="linha-menu" style="cursor:pointer">${st.foto ? 'Trocar a foto da família' : 'Pôr uma foto da família'}<input type="file" accept="image/*" id="menu-foto" hidden></label>
-    ${st.foto ? '<button type="button" class="linha-menu" data-menu="tirar-foto">Tirar a foto da família</button>' : ''}
+    ${st.foto ? '<button type="button" class="linha-menu" data-menu="ajustar-foto">Ajustar o enquadramento da foto</button><button type="button" class="linha-menu" data-menu="tirar-foto">Tirar a foto da família</button>' : ''}
     <button type="button" class="linha-menu" data-menu="tema">${temaSol() ? 'Usar o visual anterior' : 'Usar o tema Pôr do sol'}</button>
     <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Usar o visual antigo' : 'Usar o visual novo'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
@@ -456,7 +517,7 @@ function abrirMenu() {
       const fam = st.membros[0]?.familia_id;
       if (!fam && !loja.demo) return toast('Ainda carregando a família. Tente de novo em instantes.');
       fecharFolha(); toast('Enviando a foto…');
-      try { const a = await prepararArquivo(arquivo); await loja.trocarFotoFamilia(fam, a); await carregarFoto(); toast('Foto da família salva ✓'); }
+      try { const a = await prepararArquivo(arquivo); await loja.trocarFotoFamilia(fam, a); st.fotoAjuste = null; await carregarFoto(); toast('Foto da família salva ✓'); }
       catch (e) { toast(e.message || 'Não consegui salvar a foto.'); }
     });
     folha.addEventListener('click', async (ev) => {
@@ -489,10 +550,11 @@ function abrirMenu() {
         if (ligar) document.documentElement.dataset.tema = 'sol'; else delete document.documentElement.dataset.tema;
         st.aberturaIni = 0; fecharFolha(); render();
       }
+      if (op === 'ajustar-foto') { fecharFolha(); setTimeout(abrirAjusteFoto, 250); }
       if (op === 'tirar-foto') {
         if (!confirm('Tirar a foto da família do Hoje? Ela é apagada do armazenamento.')) return;
         fecharFolha();
-        try { await loja.tirarFotoFamilia(st.membros[0]?.familia_id); st.foto = null; render(); toast('Foto removida'); }
+        try { await loja.tirarFotoFamilia(st.membros[0]?.familia_id); st.foto = null; st.fotoAjuste = null; render(); toast('Foto removida'); }
         catch { toast('Não consegui tirar a foto.'); }
       }
       if (op === 'visual') {

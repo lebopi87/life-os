@@ -514,3 +514,9 @@ h2 > .ic { width: 20px; height: 20px; color: var(--primaria); }
   .vh-foto img { object-position: 50% 14%; }
   .vh-foto-txt h1 { font-size: 32px; }
 }
+
+/* ajuste do enquadramento da foto da família (janela do menu) */
+.foto-ajuste { height: 200px; margin: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.foto-ajuste:active { cursor: grabbing; }
+.foto-ajuste::after { display: none; }
+.foto-ajuste img { pointer-events: none; }

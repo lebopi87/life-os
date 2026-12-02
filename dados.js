@@ -49,11 +49,20 @@ async function lojaSupabase() {
     async trocarFotoFamilia(familiaId, arq) {
       const antigas = ok(await sb.storage.from('saude').list(`${familiaId}/app`, { limit: 50 })).filter((f) => f.name.startsWith('familia-'));
       ok(await sb.storage.from('saude').upload(`${familiaId}/app/familia-${Date.now()}.jpg`, arq.blob, { contentType: arq.tipo, upsert: false }));
+      ok(await sb.from('lifeos_familias').update({ foto_ajuste: null }).eq('id', familiaId)); // foto nova: enquadramento padrão
       if (antigas.length) ok(await sb.storage.from('saude').remove(antigas.map((f) => `${familiaId}/app/${f.name}`)));
+    },
+    /** enquadramento da foto (ponto focal x/y em % e zoom), igual para toda a família: coluna em lifeos_familias */
+    async ajusteFoto(familiaId) {
+      return ok(await sb.from('lifeos_familias').select('foto_ajuste').eq('id', familiaId).maybeSingle())?.foto_ajuste || null;
+    },
+    async salvarAjusteFoto(familiaId, ajuste) {
+      ok(await sb.from('lifeos_familias').update({ foto_ajuste: ajuste }).eq('id', familiaId));
     },
     async tirarFotoFamilia(familiaId) {
       const antigas = ok(await sb.storage.from('saude').list(`${familiaId}/app`, { limit: 50 })).filter((f) => f.name.startsWith('familia-'));
       if (antigas.length) ok(await sb.storage.from('saude').remove(antigas.map((f) => `${familiaId}/app/${f.name}`)));
+      ok(await sb.from('lifeos_familias').update({ foto_ajuste: null }).eq('id', familiaId));
     },
     async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async sair() { await sb.auth.signOut(); },
@@ -124,8 +133,11 @@ function lojaDemo() {
     async sessao() { return { user: { email: 'demonstração' } }; },
     _foto: null,
     async fotoFamilia() { return this._foto; },
-    async trocarFotoFamilia(f, arq) { this._foto = URL.createObjectURL(arq.blob); },
-    async tirarFotoFamilia() { this._foto = null; },
+    async trocarFotoFamilia(f, arq) { this._foto = URL.createObjectURL(arq.blob); this._ajuste = null; },
+    async tirarFotoFamilia() { this._foto = null; this._ajuste = null; },
+    _ajuste: null,
+    async ajusteFoto() { return this._ajuste; },
+    async salvarAjusteFoto(f, a) { this._ajuste = a; },
     async entrar() {}, async sair() { location.search = ''; }, aoSair() {},
     async listarItens() { await espera(); return itens.filter((i) => i.status !== 'cancelado').map((i) => ({ ...i })); },
     async listarFeitos() { return feitos.map((f) => ({ ...f })); },
