@@ -1,6 +1,6 @@
 // Life OS — Lista de compras da família: adicionar rápido, lista por seção, tempo real entre os celulares.
 import { SECOES, normalizar, secaoPorDicionario, lerItem, lerLista } from './compras-nucleo.js';
-import { cabCard } from './componentes.js';
+import { cabCard, LISTRAS_TOPO, temaSol } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara }
 const K = { carregou: false, erro: null, itens: [], memoria: [], sair: null, timer: null };
@@ -42,7 +42,7 @@ const contTxt = () => { const n = pendentes().length; return n ? `${n} ${n === 1
 
 // ---------- telas ----------
 export function telaCompras() {
-  return `<header class="topo"><div><p class="sobre">Da família</p><h1>Compras <span class="cont titulo-cont" id="cp-cont">${contTxt()}</span></h1></div></header>
+  return `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Da família</p><h1>Compras <span class="cont titulo-cont" id="cp-cont">${contTxt()}</span></h1></div></header>
     <form id="cp-form" class="cp-form" autocomplete="off">
       <input id="cp-in" enterkeyhint="done" placeholder="Ex.: leite, 2 pães, ovos" aria-label="Adicionar itens" autocapitalize="sentences">
       <button type="submit" class="primario" aria-label="Adicionar">+</button>
@@ -61,7 +61,13 @@ function corpoLista() {
     const l = pend.filter((i) => i.secao === k);
     if (l.length) h += `<section class="cp-secao"><h3>${ROT[k].e} ${ROT[k].r}</h3><ul class="cp-itens">${l.map(linha).join('')}</ul></section>`;
   }
-  if (!pend.length) h += '<p class="vazio" style="margin-top:14px">Tudo comprado ✓</p>';
+  if (!pend.length) {
+    const festa = temaSol() && K.festaIni && Date.now() - K.festaIni < 6000;
+    h += festa
+      ? '<div class="sol-festa' + (K.festaAnimou ? '' : ' anima') + '" role="status"><span class="sol-festa-sol" aria-hidden="true"></span><p>Tudo comprado!</p></div>'
+      : '<p class="vazio" style="margin-top:14px">Tudo comprado ✓</p>';
+  }
+  if (K.festaIni) K.festaAnimou = true;
   if (comp.length) {
     h += `<section class="cp-secao cp-comprados"><div class="sd-cab"><h3>Comprados (${comp.length})</h3>
       <button type="button" class="pilula" data-acao="cp-limpar">Limpar comprados</button></div>
@@ -205,6 +211,7 @@ export function acaoCompras(acao, b) {
       const i = K.itens.find((x) => x.id === b.dataset.id);
       if (!i || i.id.startsWith('tmp-')) break;
       i.comprado = !i.comprado; i.comprado_em = i.comprado ? new Date().toISOString() : null;
+      if (i.comprado && !pendentes().length) { K.festaIni = Date.now(); K.festaAnimou = false; } // meta batida: comemora uma vez
       if (i.comprado && navigator.vibrate) navigator.vibrate(8);
       const li = b.closest('li');
       if (li) li.classList.toggle('feito', i.comprado);

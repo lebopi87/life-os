@@ -2,6 +2,8 @@
 
 /** visual novo ligado? (padrão; o antigo pelo menu ou ?visual=antigo) */
 export const visualNovo = () => document.documentElement.dataset.visual === 'novo';
+/** as 4 listras do topo das telas principais (só aparecem nas telas já no tema) */
+export const LISTRAS_TOPO = '<div class="sol-listras cima" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 /** tema "Pôr do sol" ligado? (prévia: ?tema=sol ou menu) */
 export const temaSol = () => document.documentElement.dataset.tema === 'sol';
 

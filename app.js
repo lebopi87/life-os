@@ -4,7 +4,7 @@ import {
   DIAS_CURTOS, DIAS_LONGOS, MESES, MESES_CURTOS, ROTULO_TIPO, ROTULO_REC,
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
-import { visualNovo, temaSol, contarNumeros, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
+import { LISTRAS_TOPO, visualNovo, temaSol, contarNumeros, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
 import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude, prepararArquivo } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
@@ -277,8 +277,8 @@ function montarCasca() {
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}${DEFS}`;
 }
 
-const TELAS_SOL = new Set(['hoje', 'semana', 'mes']); // telas já no tema Pôr do sol
-const LISTRAS = '<div class="sol-listras cima" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+const TELAS_SOL = new Set(['hoje', 'semana', 'mes', 'compras']); // telas já no tema Pôr do sol
+const LISTRAS = LISTRAS_TOPO;
 function render() {
   const tela = document.getElementById('tela');
   if (!tela) return;

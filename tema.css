@@ -393,3 +393,50 @@
 
 /* Semana: o período cabe numa linha só */
 :root[data-tema="sol"] body[data-sol][data-tela="semana"] .topo h1 { font-size: 24px; white-space: nowrap; }
+
+/* =====================================================================
+   COMPRAS
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .titulo-cont { font-family: var(--sol-fonte); font-size: 15px; color: var(--sol-texto-2); vertical-align: 6px; }
+:root[data-tema="sol"] body[data-sol] .cp-form {
+  background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-tema="sol"] body[data-sol] .cp-form input { background: transparent; color: var(--sol-marrom); font-family: var(--sol-fonte); border: 0; }
+:root[data-tema="sol"] body[data-sol] .cp-form .primario { border-radius: var(--sol-raio-p); font-size: 24px; }
+:root[data-tema="sol"] body[data-sol] .cp-sug small { color: var(--sol-texto-2); font-weight: 500; letter-spacing: .06em; }
+:root[data-tema="sol"] body[data-sol] .cp-secao h3 { color: var(--sol-texto-2); font-weight: 500; letter-spacing: .06em; }
+:root[data-tema="sol"] body[data-sol] .cp-itens {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-tema="sol"] body[data-sol] .cp-itens li + li { border-top: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .cp-toque { color: var(--sol-marrom); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .cp-caixa { border: var(--sol-borda) solid var(--sol-destaque); border-radius: 7px; }
+:root[data-tema="sol"] body[data-sol] .cp-itens li.feito .cp-caixa { background-color: var(--sol-destaque); border-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .cp-itens li.feito .cp-nome { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .cp-nome b { color: var(--sol-listra-1); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .cp-ed { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .cp-comprados .cp-itens { border-style: dashed; opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .cp-secoes span { background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-trilho); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .cp-secoes input:checked + span { background: var(--sol-sol); border-color: var(--sol-marrom); color: var(--sol-marrom); }
+
+/* celebração: a lista ficou toda comprada (meta batida) */
+.sol-festa {
+  position: relative; overflow: hidden; margin-top: 16px; padding: 64px 16px 18px; text-align: center; isolation: isolate;
+  border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio); background: var(--sol-creme);
+}
+.sol-festa::after { /* as 4 listras na base do cartão, como um horizonte */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; z-index: -1; background: var(--sol-listrado);
+}
+.sol-festa-sol {
+  position: absolute; z-index: -2; left: 50%; bottom: 16px; width: 150px; height: 75px; margin-left: -75px;
+  background: var(--sol-sol); border-radius: 150px 150px 0 0; transform-origin: 50% 100%;
+}
+.sol-festa p { margin: 0 0 18px; font-family: var(--sol-fonte-titulo); font-size: 28px; color: var(--sol-marrom); }
+@media (prefers-reduced-motion: no-preference) {
+  .sol-festa.anima .sol-festa-sol { animation: sol-nasce .9s var(--sol-mola) both; }
+  @keyframes sol-nasce { from { transform: translateY(80px); } }
+  .sol-festa.anima p { animation: sol-entra .5s var(--sol-saida) .35s both; }
+  .sol-festa.anima::after { transform-origin: left center; animation: sol-desliza .6s var(--sol-saida) both; }
+}
