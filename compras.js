@@ -1,6 +1,6 @@
 // Life OS — Lista de compras da família: adicionar rápido, lista por seção, tempo real entre os celulares.
 import { SECOES, normalizar, secaoPorDicionario, lerItem, lerLista } from './compras-nucleo.js';
-import { cabCard, LISTRAS_TOPO, temaSol } from './componentes.js';
+import { cabCard, LISTRAS_TOPO, temaSol, festaSol } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara }
 const K = { carregou: false, erro: null, itens: [], memoria: [], sair: null, timer: null };
@@ -64,7 +64,7 @@ function corpoLista() {
   if (!pend.length) {
     const festa = temaSol() && K.festaIni && Date.now() - K.festaIni < 6000;
     h += festa
-      ? '<div class="sol-festa' + (K.festaAnimou ? '' : ' anima') + '" role="status"><span class="sol-festa-sol" aria-hidden="true"></span><p>Tudo comprado!</p></div>'
+      ? festaSol('Tudo comprado!', !K.festaAnimou)
       : '<p class="vazio" style="margin-top:14px">Tudo comprado ✓</p>';
   }
   if (K.festaIni) K.festaAnimou = true;

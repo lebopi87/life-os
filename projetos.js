@@ -1,7 +1,7 @@
 // Life OS — Projetos de vida (do casal): sonhos, projetos em andamento, conquistas e visão de futuro.
 // Etapas com data viram tarefa compartilhada na agenda (os gatilhos do banco cuidam disso).
 import { ymd, deYmd, diffDias, montarInicio, interpretar, dataAmigavel } from './nucleo.js';
-import { anel, cabCard, barraFina, visualNovo, icone } from './componentes.js';
+import { anel, cabCard, barraFina, visualNovo, icone, LISTRAS_TOPO, temaSol, festaSol } from './componentes.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou, irPara }
 export function initProjetos(ctx) {
@@ -92,7 +92,7 @@ export function telaProjetos() {
     `<button type="button" role="tab" data-acao="pj-sub" data-sub="${k}" aria-selected="${sub === k}">${r}</button>`).join('')}</div>`;
   const direita = P.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>'
     : !p && sub !== 'visao' && P.carregou ? `<button class="icone pj-mais" type="button" data-acao="pj-novo" aria-label="Novo projeto">+</button>` : '';
-  return `<header class="topo"><div><p class="sobre">Do casal</p><h1>Projetos</h1></div>${direita}</header>${seg}${corpo}`;
+  return `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Do casal</p><h1>Projetos</h1></div>${direita}</header>${seg}${corpo}`;
 }
 
 function cardProjeto(p) {
@@ -130,7 +130,9 @@ function telaDetalhe(p) {
   const es = etapasDe(p.id), ap = aportesDe(p.id);
   const meta = [ROT_PRIO[p.prioridade] ? `prioridade ${ROT_PRIO[p.prioridade].toLowerCase()}` : '', prazoTxt(p), p.status === 'concluido' && p.concluido_em ? `conquistado em ${dataBR(p.concluido_em)}` : '']
     .filter(Boolean).join(' · ');
-  let h = `<button type="button" class="pilula" data-acao="pj-voltar" style="margin-top:10px">‹ Projetos</button>
+  let festa = '';
+  if (P.festa && P.festa.id === p.id && Date.now() - P.festa.ini < 6000 && temaSol()) { festa = festaSol(P.festa.texto, !P.festa.animou); P.festa.animou = true; }
+  let h = `<button type="button" class="pilula" data-acao="pj-voltar" style="margin-top:10px">‹ Projetos</button>${festa}
     <section class="fbox pj-cab"><div class="sd-cab"><span class="pj-emoji grande" aria-hidden="true">${esc(p.emoji || '🎯')}</span>
       <button type="button" class="pilula" data-acao="pj-editar">Editar</button></div>
       <h2 class="pj-titulo">${esc(p.titulo)}</h2>
@@ -153,7 +155,7 @@ function telaDetalhe(p) {
     ${es.length ? `<ul class="pj-etapas">${es.map((e) => `<li class="${e.concluida ? 'feito' : ''}">
       <button type="button" class="check" data-acao="pj-etapa-ok" data-id="${esc(e.id)}" aria-pressed="${e.concluida}" aria-label="${e.concluida ? 'Reabrir' : 'Concluir'}: ${esc(e.titulo)}"></button>
       <button type="button" class="corpo" data-acao="pj-etapa" data-id="${esc(e.id)}"><span class="titulo">${esc(e.titulo)}</span>
-        <span class="meta">${esc([e.data ? `📅 ${quando(e)}` : 'sem data · só no projeto', e.responsavel_id ? nomeMembro(e.responsavel_id) : 'os dois'].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>` : ''}
+        <span class="meta">${esc([e.data ? quando(e) : 'sem data · só no projeto', e.responsavel_id ? nomeMembro(e.responsavel_id) : 'os dois'].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>` : ''}
     <form class="pj-nova-etapa" data-pj="${esc(p.id)}"><input name="t" placeholder="Nova etapa (ex.: comprar passagens sexta 20h)" autocomplete="off" aria-label="Nova etapa">
       <button type="submit" class="primario" aria-label="Adicionar etapa">+</button></form>
     <p class="fsub">Com data, vira tarefa na agenda dos dois. Use @${esc(membros()[1]?.apelido || 'Dani')} para escolher o responsável.</p></section>`;
@@ -338,7 +340,9 @@ function abrirGuardar(p) {
       const v = lerValor(f.valor.value);
       if (!v || v <= 0) return C.toast('Digite o valor (ex.: 500 ou 1.250,50).');
       try {
+        const antes = guardado(p.id), meta = Number(p.valor_estimado) || 0;
         await C.loja.projetos.salvarAporte({ projeto_id: p.id, valor: v * Number(f.sinal.value), data: f.data.value || hoje, observacao: f.obs.value.trim() || null });
+        if (meta && antes < meta && antes + v * Number(f.sinal.value) >= meta) P.festa = { id: p.id, texto: 'Meta batida!', ini: Date.now() };
         C.fecharFolha(); C.toast(f.sinal.value === '1' ? `${brl(v)} guardados 💪` : `Retirada de ${brl(v)} registrada`); depois();
       } catch { C.toast('Não consegui salvar.'); }
     });
@@ -412,7 +416,8 @@ export function acaoProjetos(acao, b) {
       const st = b.dataset.st;
       C.loja.projetos.salvarProjeto({ id: p.id, status: st }).then(() => {
         P.sub = st;
-        C.toast(st === 'concluido' ? 'Conquista! 🎉' : st === 'em_andamento' ? 'Mãos à obra!' : 'De volta aos sonhos');
+        if (st === 'concluido') P.festa = { id: p.id, texto: 'Conquista!', ini: Date.now() };
+        if (!(st === 'concluido' && temaSol())) C.toast(st === 'concluido' ? 'Conquista! 🎉' : st === 'em_andamento' ? 'Mãos à obra!' : 'De volta aos sonhos');
         depois({ agenda: true });
       }).catch(() => C.toast('Não consegui mudar o estágio.'));
       break;

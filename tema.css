@@ -440,3 +440,68 @@
   .sol-festa.anima p { animation: sol-entra .5s var(--sol-saida) .35s both; }
   .sol-festa.anima::after { transform-origin: left center; animation: sol-desliza .6s var(--sol-saida) both; }
 }
+
+/* =====================================================================
+   CARTÕES GENÉRICOS (.fbox) — valem para Projetos e os próximos módulos
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .fbox {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--sol-marrom);
+}
+:root[data-tema="sol"] body[data-sol] .fbox h2 { font-family: var(--sol-fonte); font-weight: 500; font-size: 16px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .fbox h2 > .ic { color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .fsub, :root[data-tema="sol"] body[data-sol] .fmuted, :root[data-tema="sol"] body[data-sol] .meta { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .pilula .ic, :root[data-tema="sol"] body[data-sol] .sd-btn .ic { color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .primario .ic { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .sd-subs { margin-top: 10px; }
+/* linha do tempo: bolinhas na cor de sol com contorno */
+:root[data-tema="sol"] body[data-sol] .v-lt > li::before { background: var(--sol-sol); box-shadow: 0 0 0 var(--sol-borda) var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-lt > li::after { background: var(--sol-trilho); width: 2px; }
+/* gráficos de linha */
+:root[data-tema="sol"] body[data-sol] .sd-g-linha { stroke: var(--sol-destaque); stroke-width: 2.5; }
+:root[data-tema="sol"] body[data-sol] .sd-g-ponto { fill: var(--sol-sol); stroke: var(--sol-marrom); stroke-width: 2; }
+:root[data-tema="sol"] body[data-sol] .sd-g-grade { stroke: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .sd-g-txt { fill: var(--sol-texto-2); font-family: var(--sol-fonte); }
+
+/* =====================================================================
+   PROJETOS
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .pj-mais { color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); border-radius: 50%; }
+:root[data-tema="sol"] body[data-sol] .pj-card {
+  background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--sol-marrom);
+}
+:root[data-tema="sol"] body[data-sol] .pj-emoji { background: var(--sol-trilho); border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio-p); }
+:root[data-tema="sol"] body[data-sol] .pj-tit { font-weight: 500; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .pj-meta, :root[data-tema="sol"] body[data-sol] .pj-v2-din small,
+:root[data-tema="sol"] body[data-sol] .pj-aneis small, :root[data-tema="sol"] body[data-sol] .pj-prog small { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .pj-arq { opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .pj-arq .pj-card { border-style: dashed; }
+/* detalhe */
+:root[data-tema="sol"] body[data-sol] .pj-titulo { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 26px; line-height: 1.15; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .pj-desc { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .pj-etapas { --cor: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .pj-etapas li { border-top: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .pj-etapas li:first-child { border-top: 0; }
+:root[data-tema="sol"] body[data-sol] .pj-etapas .titulo { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .pj-etapas li.feito .titulo { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .pj-nova-etapa input { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; }
+:root[data-tema="sol"] body[data-sol] .pj-nova-etapa input:focus-visible { border-color: var(--sol-destaque); outline: 0; }
+:root[data-tema="sol"] body[data-sol] .pj-total b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 30px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .pj-aportes summary { color: var(--sol-listra-1); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .pj-aportes b { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .pj-aportes b.neg { color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .pj-meta-linha { stroke: var(--sol-listra-1); stroke-dasharray: 5 4; }
+:root[data-tema="sol"] body[data-sol] .pj-graf .v-spark-area, :root[data-tema="sol"] body[data-sol] .pj-graf path.sd-g-linha { fill: none; }
+/* visão de futuro */
+:root[data-tema="sol"] body[data-sol] .pj-visao { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .pj-visao:focus-visible { border-color: var(--sol-destaque); outline: 0; }
+/* formulários de projeto */
+:root[data-tema="sol"] body[data-sol] .pj-linha-tit input { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; }
+:root[data-tema="sol"] body[data-sol] .pj-mais-campos summary { color: var(--sol-listra-1); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .pilula.perigo { color: var(--sol-alerta); border-color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .sol-festa { margin-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-tema="sol"] body[data-sol] .pj-card { transition: transform var(--sol-max) var(--sol-mola); }
+  :root[data-tema="sol"] body[data-sol] .pj-card:active { transform: scale(.97); transition-duration: .08s; }
+}
