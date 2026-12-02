@@ -1,12 +1,11 @@
 <!doctype html>
-<html lang="pt-BR" data-visual="novo">
+<html lang="pt-BR" data-visual="novo" data-tema="sol">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Life OS</title>
   <meta name="description" content="Agenda pessoal do Life OS">
-  <meta name="theme-color" content="#FBF1EE" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#14121F" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FBEBD0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -23,12 +22,14 @@
   <script>/* o visual novo é o padrão; quem escolher o antigo no menu (ou ?visual=antigo) fica com ele neste aparelho */
     try { var v = new URLSearchParams(location.search).get('visual'); if (v) localStorage.setItem('lifeos:visual-escolha', v);
       if (localStorage.getItem('lifeos:visual-escolha') === 'antigo') delete document.documentElement.dataset.visual;
-      /* prévia do tema "Pôr do sol": ?tema=sol liga, ?tema=nenhum desliga (fica lembrado neste aparelho) */
-      var t = new URLSearchParams(location.search).get('tema'); if (t) localStorage.setItem('lifeos:tema', t);
-      if (localStorage.getItem('lifeos:tema') === 'sol') document.documentElement.dataset.tema = 'sol'; } catch (e) {}</script>
+      /* o tema "Pôr do sol" é o padrão; quem escolher o visual anterior no menu (ou ?tema=nenhum) fica com ele neste aparelho */
+      var t = new URLSearchParams(location.search).get('tema'); if (t) localStorage.setItem('lifeos:tema-escolha', t);
+      if (localStorage.getItem('lifeos:tema-escolha') === 'nenhum') delete document.documentElement.dataset.tema; } catch (e) {}</script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <script>/* tema já na primeira pintura (antes do app carregar) */
+    if (document.documentElement.dataset.tema === 'sol' && document.documentElement.dataset.visual === 'novo') document.body.setAttribute('data-sol', '');</script>
   <div id="app"><p class="carregando">Life OS</p></div>
 </body>
 </html>

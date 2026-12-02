@@ -627,3 +627,17 @@
   :root[data-tema="sol"] body[data-sol] .pt-linha { transition: transform var(--sol-max) var(--sol-mola); }
   :root[data-tema="sol"] body[data-sol] .pt-linha:active { transform: scale(.98); transition-duration: .08s; }
 }
+
+/* =====================================================================
+   CARREGANDO E LOGIN
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .carregando { color: var(--sol-texto-2); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .login .marca h1 { font-family: var(--sol-fonte-titulo); font-weight: 400; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .login .marca img { border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] #form-login input, :root[data-tema="sol"] body[data-sol] #form-senha input {
+  background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; border-radius: var(--sol-raio-p); font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] #form-login input:focus-visible, :root[data-tema="sol"] body[data-sol] #form-senha input:focus-visible { border-color: var(--sol-destaque); outline: 0; }
+:root[data-tema="sol"] body[data-sol] .erro { color: var(--sol-alerta); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .dica { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .link-senha { color: var(--sol-listra-1); text-decoration: underline; text-underline-offset: 3px; }

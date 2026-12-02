@@ -39,7 +39,9 @@ Legibilidade vem primeiro: no módulo Saúde e em listas, manter o texto calmo e
 - Tokens (cores, fontes, raios, bordas, durações e curvas de movimento) só em `tema.css`, em `:root[data-tema="sol"]`.
 - Contraste (WCAG AA): texto pequeno só em marrom (#4A2412 ou #7A3B1D) sobre creme, trilho ou sol.
   O laranja #C8501E fica para bordas, anéis, ícones e textos grandes; #EE8A2B e #F5C044 só como preenchimento.
-- Enquanto a migração não termina, o tema é uma prévia: liga com `?tema=sol` ou pelo menu ⋯, e vale tela por tela
-  (as telas já migradas ficam em `TELAS_SOL`, em `app.js`; o app marca `<body data-sol>` nelas).
-  Regras do tema começam por `:root[data-tema="sol"] body[data-sol]`, para vencer as do visual anterior.
-  Ao terminar todos os módulos, o tema vira o padrão e substitui `visual.css`.
+- O tema é o padrão desde 02/12/2026, em todas as telas (lista `TELAS_SOL` em `app.js`; o app marca `<body data-sol>`).
+  Quem preferir o visual anterior escolhe no menu ⋯ (ou `?tema=nenhum`); a escolha fica no aparelho.
+- Regras do tema começam por `:root[data-tema="sol"] body[data-sol]`, para vencer as do visual anterior (`visual.css`).
+- Tela nova: entra em `TELAS_SOL`, abre com `LISTRAS_TOPO` (de `componentes.js`) e usa os componentes que já existem
+  (cartão `.fbox`, `anel`, barra listrada, linha do tempo `.v-lt`, celebração `festaSol` só para meta batida).
+- O tema é só claro: o modo escuro do celular não muda as cores.

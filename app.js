@@ -437,7 +437,7 @@ function abrirMenu() {
     ${blocoGoogle}
     <label class="linha-menu" style="cursor:pointer">${st.foto ? 'Trocar a foto da família' : 'Pôr uma foto da família'}<input type="file" accept="image/*" id="menu-foto" hidden></label>
     ${st.foto ? '<button type="button" class="linha-menu" data-menu="tirar-foto">Tirar a foto da família</button>' : ''}
-    <button type="button" class="linha-menu" data-menu="tema">${temaSol() ? 'Desligar a prévia do tema Pôr do sol' : 'Experimentar o tema Pôr do sol (prévia)'}</button>
+    <button type="button" class="linha-menu" data-menu="tema">${temaSol() ? 'Usar o visual anterior' : 'Usar o tema Pôr do sol'}</button>
     <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Usar o visual antigo' : 'Usar o visual novo'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
@@ -485,7 +485,7 @@ function abrirMenu() {
       }
       if (op === 'tema') {
         const ligar = !temaSol();
-        try { localStorage.setItem('lifeos:tema', ligar ? 'sol' : 'nenhum'); } catch { /* ok */ }
+        try { localStorage.setItem('lifeos:tema-escolha', ligar ? 'sol' : 'nenhum'); } catch { /* ok */ }
         if (ligar) document.documentElement.dataset.tema = 'sol'; else delete document.documentElement.dataset.tema;
         st.aberturaIni = 0; fecharFolha(); render();
       }
@@ -739,6 +739,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- login ----------
 function telaLogin() {
+  document.body.toggleAttribute('data-sol', temaSol() && visualNovo());
   st.carregou = false;
   $app.innerHTML = `
     <main class="login">
@@ -780,6 +781,7 @@ function telaLogin() {
 
 // Quem abre o link do convite (ou de redefinição) já entra logado, mas ainda sem senha.
 function telaCriarSenha(tipo) {
+  document.body.toggleAttribute('data-sol', temaSol() && visualNovo());
   $app.innerHTML = `
     <main class="login">
       <div class="marca"><img src="icones/icone-192.png" style="border-radius:14px" alt="" width="56" height="56"><h1>Life OS</h1></div>

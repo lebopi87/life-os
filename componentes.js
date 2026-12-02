@@ -6,7 +6,7 @@ export const visualNovo = () => document.documentElement.dataset.visual === 'nov
 export const LISTRAS_TOPO = '<div class="sol-listras cima" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 /** celebração (meta batida): o sol nasce atrás do texto, sobre as listras. anima = só na primeira vez que aparece */
 export const festaSol = (texto, anima) => `<div class="sol-festa${anima ? ' anima' : ''}" role="status"><span class="sol-festa-sol" aria-hidden="true"></span><p>${texto}</p></div>`;
-/** tema "Pôr do sol" ligado? (prévia: ?tema=sol ou menu) */
+/** tema "Pôr do sol" ligado? (padrão; o visual anterior pelo menu ou ?tema=nenhum) */
 export const temaSol = () => document.documentElement.dataset.tema === 'sol';
 
 const reduzir = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
