@@ -547,3 +547,55 @@
 :root[data-tema="sol"] body[data-sol] .ferro { background: var(--sol-trilho); color: var(--sol-alerta); border: var(--sol-borda) solid var(--sol-alerta); border-radius: var(--sol-raio-p); }
 :root[data-tema="sol"] body[data-sol] .nota-fin { color: var(--sol-texto-2); }
 :root[data-tema="sol"] body[data-sol] .topo .icone.girando, :root[data-tema="sol"] body[data-sol] .topo [data-acao="fin-atualizar"] { border: var(--sol-borda) solid var(--sol-marrom); }
+
+/* =====================================================================
+   SAÚDE — texto calmo; o estilo fica nas bordas e nos destaques
+   ===================================================================== */
+.ic-titulo { width: 18px; height: 18px; vertical-align: -3px; color: var(--primaria); }
+:root[data-tema="sol"] body[data-sol] .ic-titulo { color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .sd-pessoas { margin-top: 10px; }
+:root[data-tema="sol"] body[data-sol] .sd-lista > li { border-top: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .sd-lista > li:first-child { border-top: 0; }
+:root[data-tema="sol"] body[data-sol] .sd-lista > li > button { color: var(--sol-marrom); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .sd-lista .titulo { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .sd-lista .meta, :root[data-tema="sol"] body[data-sol] .sd-seta { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .sd-linha-sangue select { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] #sd-obs { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; }
+:root[data-tema="sol"] body[data-sol] .sd-link { color: var(--sol-listra-1); }
+/* selos: informam, sem julgar (fora da faixa impressa no exame, prazos) */
+:root[data-tema="sol"] body[data-sol] .sd-faixa { background: transparent; border: var(--sol-borda) solid var(--sol-trilho); color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .sd-faixa.fora { border-color: var(--sol-listra-1); color: var(--sol-listra-1); background: transparent; }
+:root[data-tema="sol"] body[data-sol] .sd-pend { background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .sc-sit { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .sc-sit.em_dia { background: transparent; color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .sc-sit.vence { background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .sc-sit.atrasado { background: var(--sol-trilho); color: var(--sol-alerta); border: var(--sol-borda) solid var(--sol-alerta); }
+/* indicadores: valor calmo, linha suave no laranja */
+:root[data-tema="sol"] body[data-sol] .sd-ind-val b { font-family: var(--sol-fonte); font-weight: 500; font-size: 16px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .v-spark-linha { stroke: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .v-spark-area { fill: var(--sol-sol); opacity: .3; }
+:root[data-tema="sol"] body[data-sol] .v-spark-ponto { fill: var(--sol-sol); stroke: var(--sol-marrom); stroke-width: 1.5; }
+:root[data-tema="sol"] body[data-sol] .sd-g-faixa { fill: var(--sol-trilho); fill-opacity: 1; }
+:root[data-tema="sol"] body[data-sol] .sd-g-ponto.fora { fill: var(--sol-trilho); stroke: var(--sol-alerta); stroke-width: 2.5; }
+:root[data-tema="sol"] body[data-sol] .sd-peso b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 24px; color: var(--sol-marrom); }
+/* caixas de texto da IA, posologia e conferência */
+:root[data-tema="sol"] body[data-sol] .sd-resumo, :root[data-tema="sol"] body[data-sol] .sb-posologia { background: var(--sol-trilho); color: var(--sol-marrom); border-radius: var(--sol-raio-p); }
+:root[data-tema="sol"] body[data-sol] .sd-conf-ind { border: var(--sol-borda) solid var(--sol-trilho); border-radius: var(--sol-raio-p); background: var(--sol-creme); }
+:root[data-tema="sol"] body[data-sol] .sd-conf-ind.ilegivel { border-color: var(--sol-alerta); border-style: dashed; background: var(--sol-creme); }
+:root[data-tema="sol"] body[data-sol] .sd-ci-grade label { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .sd-obs-ia { color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .sd-espera { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .sd-espera .icone { color: var(--sol-destaque); border: 0; }
+:root[data-tema="sol"] body[data-sol] .sd-checks input { accent-color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .sd-pend-arq small { color: var(--sol-texto-2); }
+/* remédios, médicos, convênio */
+:root[data-tema="sol"] body[data-sol] .sb-hora { background: var(--sol-trilho); color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .sb-hora button { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .sb-dias span { border: var(--sol-borda) solid var(--sol-trilho); color: var(--sol-texto-2); background: transparent; }
+:root[data-tema="sol"] body[data-sol] .sb-dias input:checked + span { background: var(--sol-sol); border-color: var(--sol-marrom); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .sb-filtro { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; }
+:root[data-tema="sol"] body[data-sol] .sb-medico { border-top: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .sb-medico-nome { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .sb-num { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .sb-fotos img { border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio-p); }
+:root[data-tema="sol"] body[data-sol] .sd-pesos > li { border-top: var(--sol-borda) solid var(--sol-trilho); }

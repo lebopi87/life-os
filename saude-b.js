@@ -41,7 +41,7 @@ export function telaResumo() {
       ${conv.carteirinha_numero ? `<p class="sb-num">${esc(conv.carteirinha_numero)}</p>` : ''}
       <div class="sb-botoes">${conv.carteirinha?.length ? '<button type="button" class="primario" data-acao="sb-carteirinha">🪪 Carteirinha</button>' : ''}
         ${conv.carteirinha_numero ? '<button type="button" class="pilula" data-acao="sb-copiar">Copiar nº</button>' : ''}
-        ${conv.telefone_central ? `<a class="pilula" href="tel:${soDigitos(conv.telefone_central)}">📞 Central</a>` : ''}</div>`
+        ${conv.telefone_central ? `<a class="pilula" href="tel:${soDigitos(conv.telefone_central)}">${icone('telefone')} Central</a>` : ''}</div>`
     : `<div class="sd-cab"><h2>Convênio</h2></div><p class="vazio">Nenhum convênio cadastrado.</p>
        <button type="button" class="pilula" data-acao="sb-conv">+ Cadastrar convênio</button>`}</section>`;
 
@@ -75,7 +75,7 @@ export function telaConsultas() {
   const linha = ({ c, it }) => {
     const pendente = c.status === 'agendada' && it?.inicio < agora;
     return `<li><button type="button" data-acao="sb-consulta" data-id="${esc(c.id)}">
-      <span class="titulo">🩺 ${esc(nomeConsulta(c))}${pendente ? ' <span class="sd-pend">registrar</span>' : ''}${c.status === 'cancelada' ? ' <small class="fmuted">cancelada</small>' : ''}</span>
+      <span class="titulo">${icone('estetoscopio', 'ic-titulo')} ${esc(nomeConsulta(c))}${pendente ? ' <span class="sd-pend">registrar</span>' : ''}${c.status === 'cancelada' ? ' <small class="fmuted">cancelada</small>' : ''}</span>
       <span class="meta">${esc([dataHora(it?.inicio), medico(c.medico_id)?.especialidade || (medico(c.medico_id) ? '' : '')].filter(Boolean).join(' · '))}</span></button></li>`;
   };
   return `<section class="fbox"><div class="duas"><button type="button" class="primario" data-acao="sb-agendar">+ Agendar consulta</button>
@@ -143,7 +143,7 @@ export async function abrirConsulta(id) {
   const it = itemDaConsulta(c);
   const med = medico(c.medico_id);
   X.C.abrirFolha(`<div class="alca"></div>
-    <h2 style="margin:0">🩺 ${esc(nomeConsulta(c))}</h2>
+    <h2 style="margin:0">${icone('estetoscopio')} ${esc(nomeConsulta(c))}</h2>
     <p class="fsub" style="margin:4px 0 10px">${esc([dataHora(it?.inicio), med?.especialidade, { agendada: 'agendada', realizada: 'realizada', cancelada: 'cancelada' }[c.status]].filter(Boolean).join(' · '))}</p>
     ${med ? botoesContato(med) : ''}
     ${c.status === 'realizada' ? `

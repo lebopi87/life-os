@@ -3,7 +3,7 @@
 // Regra: a IA só extrai; nada é salvo sem a conferência. A tela só mostra "dentro/fora da faixa do próprio exame".
 // Nada de dado de saúde em console.log.
 
-import { visualNovo, sparkline, icone } from './componentes.js';
+import { visualNovo, sparkline, icone, LISTRAS_TOPO } from './componentes.js';
 import { initSaudeB, carregarB, telaResumo, telaConsultas, telaRemedios, acaoSaudeB, mudancaSaudeB, abrirItemSaude, abrirRegistro } from './saude-b.js';
 import { initSaudeC, carregarC, telaPrevencao, telaVacinas, acaoSaudeC, cardPrevencaoResumo, abrirOutroItem } from './saude-c.js';
 
@@ -100,7 +100,7 @@ export function telaSaude() {
   else if (S.sub === 'ficha') corpo = telaFicha();
   else if (S.sub === 'exames') corpo = telaExames();
   else corpo = S.indSel ? telaIndicador(S.indSel) : `<button type="button" class="pilula" data-acao="sd-sub" data-sub="exames" style="margin-top:10px">‹ Exames</button>${telaIndicadores()}`;
-  return `<header class="topo"><div><p class="sobre">Prontuário${m ? ` de ${esc(m.apelido || m.nome)}` : ''}</p><h1>Saúde</h1></div>
+  return `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Prontuário${m ? ` de ${esc(m.apelido || m.nome)}` : ''}</p><h1>Saúde</h1></div>
       ${S.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>'
         : m ? '<button class="icone" type="button" data-acao="sd-menu" aria-label="Dossiê, exportar e excluir">⋯</button>' : ''}</header>
     ${pessoas}${seg}${corpo}

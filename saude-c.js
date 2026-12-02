@@ -3,6 +3,7 @@
 // "Próximo" é calculado pelo banco; a tarefa "Agendar X" (30 dias antes) também é criada pelo banco.
 
 let X; // { S, C, esc, dataBR, prepararArquivo, folhaEspera, carregarSaude, membroAtual }
+import { icone } from './componentes.js';
 export function initSaudeC(ctx) { X = ctx; }
 
 const esc = (s) => X.esc(s);
@@ -35,7 +36,7 @@ export function cardPrevencaoResumo() {
   if (!alertas.length) return '';
   return `<section class="fbox"><div class="sd-cab"><h2>Prevenção</h2><button type="button" class="pilula" data-acao="sd-sub" data-sub="prevencao">Ver tudo</button></div>
     <ul class="sd-lista">${alertas.map(({ p, s }) => `<li><button type="button" data-acao="sc-prev" data-id="${esc(p.id)}">
-      <span class="titulo">🛡️ ${esc(p.cuidado)} ${selo(s)}</span><span class="meta">${p.proximo ? `próximo: ${X.dataBR(p.proximo)}` : ''}</span></button></li>`).join('')}</ul></section>`;
+      <span class="titulo">${icone('escudo', 'ic-titulo')} ${esc(p.cuidado)} ${selo(s)}</span><span class="meta">${p.proximo ? `próximo: ${X.dataBR(p.proximo)}` : ''}</span></button></li>`).join('')}</ul></section>`;
 }
 
 export function telaPrevencao() {
@@ -44,7 +45,7 @@ export function telaPrevencao() {
   return `<section class="fbox"><button type="button" class="primario" data-acao="sc-prev-novo" style="width:100%">+ Cuidado de prevenção</button>
       <p class="fsub" style="margin:8px 0 0">A periodicidade é a que o seu médico orientou; o app nunca define sozinho. 30 dias antes do vencimento aparece a tarefa "Agendar" na agenda.</p></section>
     <section class="fbox">${lista.length ? `<ul class="sd-lista">${lista.map(({ p, s }) => `<li><button type="button" data-acao="sc-prev" data-id="${esc(p.id)}">
-      <span class="titulo">🛡️ ${esc(p.cuidado)} ${selo(s)}</span>
+      <span class="titulo">${icone('escudo', 'ic-titulo')} ${esc(p.cuidado)} ${selo(s)}</span>
       <span class="meta">${esc([p.periodicidade_meses ? `a cada ${p.periodicidade_meses} ${p.periodicidade_meses === 1 ? 'mês' : 'meses'}` : 'sem periodicidade',
         p.ultimo_realizado ? `último: ${X.dataBR(p.ultimo_realizado)}` : 'nunca registrado', p.proximo ? `próximo: ${X.dataBR(p.proximo)}` : '',
         p.orientado_por ? `orientado por ${p.orientado_por}` : ''].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`
@@ -100,7 +101,7 @@ export function telaVacinas() {
   const hoje = hojeISO();
   return `<section class="fbox"><button type="button" class="primario" data-acao="sc-vac-novo" style="width:100%">+ Vacina</button></section>
     <section class="fbox">${lista.length ? `<ul class="sd-lista">${lista.map((v) => `<li><button type="button" data-acao="sc-vac" data-id="${esc(v.id)}">
-      <span class="titulo">💉 ${esc(v.vacina)}${v.dose ? ` <small class="fmuted">${esc(v.dose)}</small>` : ''}${v.comprovante?.length ? ' <small class="fmuted">· comprovante</small>' : ''}</span>
+      <span class="titulo">${icone('seringa', 'ic-titulo')} ${esc(v.vacina)}${v.dose ? ` <small class="fmuted">${esc(v.dose)}</small>` : ''}${v.comprovante?.length ? ' <small class="fmuted">· comprovante</small>' : ''}</span>
       <span class="meta">${esc([v.data ? X.dataBR(v.data) : 'sem data', v.local, v.proxima_dose ? `${v.proxima_dose < hoje ? '⚠ ' : ''}próxima: ${X.dataBR(v.proxima_dose)}` : ''].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`
       : '<p class="vazio">Nenhuma vacina registrada.</p>'}</section>`;
 }
