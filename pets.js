@@ -2,7 +2,7 @@
 // Cuidados, consultas futuras e retornos viram itens da agenda pelos gatilhos do banco (fonte única: o registro do pet).
 import { ymd, deYmd, diffDias } from './nucleo.js';
 import { prepararArquivo } from './saude.js';
-import { visualNovo, sparkline, icone } from './componentes.js';
+import { visualNovo, sparkline, icone, LISTRAS_TOPO, temaSol, festaSol } from './componentes.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, irPara, agendaMudou }
 export function initPets(ctx) {
@@ -89,7 +89,7 @@ const linkMapa = (e) => `https://www.google.com/maps/search/?api=1&query=${encod
 // ---------- telas ----------
 export function telaPets() {
   const p = pet();
-  let h = `<header class="topo"><div><p class="sobre">Da família</p><h1>Pets</h1></div>
+  let h = `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Da família</p><h1>Pets</h1></div>
     ${T.carregando ? '<span class="icone girando" aria-label="Carregando">↻</span>' : T.carregou ? '<button class="icone pj-mais" type="button" data-acao="pt-novo-pet" aria-label="Cadastrar pet">+</button>' : ''}</header>`;
   if (T.erro && !T.carregou) return `${h}<p class="ferro">${esc(T.erro)}</p>`;
   if (!T.carregou) return `${h}<p class="vazio">Carregando…</p>`;
@@ -105,7 +105,10 @@ export function telaPets() {
   h += `<div class="seg fseg sd-subs" role="tablist">${SUBS.map(([k, r]) =>
     `<button type="button" role="tab" data-acao="pt-sub" data-sub="${k}" aria-selected="${T.sub === k}">${r}</button>`).join('')}</div>`;
   const corpo = { resumo: telaResumo, cuidados: telaCuidados, vet: telaVet, peso: telaPeso, ficha: telaFicha, contatos: telaContatos }[T.sub] || telaResumo;
-  return h + (p ? corpo() : '');
+  // celebração: um cuidado que estava atrasado ou vencendo voltou a ficar em dia
+  let festa = '';
+  if (T.festa && T.festa.pet === T.petId && Date.now() - T.festa.ini < 6000 && temaSol()) { festa = festaSol(T.festa.texto, !T.festa.animou); T.festa.animou = true; }
+  return h + festa + (p ? corpo() : '');
 }
 
 function avatar(p, grande) {
@@ -287,6 +290,7 @@ function abrirAplicacao(base) {
       try {
         const lista = await arqs.prontos();
         const comprovante = lista.length ? await C.loja.pets.enviar(familiaId(), T.petId, 'cuidados', lista) : [];
+        if (estavaPendente(f.tipo.value, nome)) comemorar(nome);
         const c = await C.loja.pets.salvarCuidado({ pet_id: T.petId, tipo: f.tipo.value, nome, data_aplicada: f.data.value || hoje(),
           validade_qtd: qtd, validade_unidade: qtd ? un : null, observacoes: f.obs.value.trim() || null, comprovante });
         C.fecharFolha();
@@ -297,8 +301,17 @@ function abrirAplicacao(base) {
   });
 }
 
+/** o produto estava atrasado ou vencendo? (para comemorar quando voltar a ficar em dia) */
+function estavaPendente(tipo, nome) {
+  const s = situacoes().find((x) => x.c.tipo === tipo && x.c.nome.trim().toLowerCase() === String(nome).trim().toLowerCase());
+  return !!s && (s.st === 'atrasado' || s.st === 'vence');
+}
+const comemorar = (produto) => { T.festa = { pet: T.petId, texto: `${esc(produto)} em dia!`, ini: Date.now() }; };
+
 async function aplicarHoje(c) {
+  const pendia = estavaPendente(c.tipo, c.nome);
   try {
+    if (pendia) comemorar(c.nome);
     const n = await C.loja.pets.salvarCuidado({ pet_id: c.pet_id, tipo: c.tipo, nome: c.nome, data_aplicada: hoje(), validade_qtd: c.validade_qtd, validade_unidade: c.validade_unidade });
     C.toast(`${c.nome} aplicada hoje. Próxima: ${dataBR(n.proximo)}`);
     depois({ agenda: true });
