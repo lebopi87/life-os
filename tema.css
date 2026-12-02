@@ -505,3 +505,45 @@
   :root[data-tema="sol"] body[data-sol] .pj-card { transition: transform var(--sol-max) var(--sol-mola); }
   :root[data-tema="sol"] body[data-sol] .pj-card:active { transform: scale(.97); transition-duration: .08s; }
 }
+
+/* =====================================================================
+   FINANÇAS (números calmos e legíveis; estilo nas bordas e destaques)
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] {
+  /* gráfico "para onde vai a renda": uma listra por grupo */
+  --fin-renda: var(--sol-marrom);
+  --fin-fixos: var(--sol-listra-1);
+  --fin-variaveis: var(--sol-listra-3);
+  --fin-economia: var(--sol-listra-2);
+  --fin-livre: var(--sol-listra-4);
+}
+:root[data-tema="sol"] body[data-sol] .fkpis small { color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .fkpis b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 20px; color: var(--sol-marrom); letter-spacing: 0; }
+:root[data-tema="sol"] body[data-sol] .fkpis.tres b { font-family: var(--sol-fonte); font-weight: 500; font-size: 17px; }
+:root[data-tema="sol"] body[data-sol] .fkpis b.neg { color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .fkpis b.pos { color: var(--sol-marrom); }
+/* barra de gasto: listrada, com a marca de "deveria estar" em marrom */
+:root[data-tema="sol"] body[data-sol] .fbar { height: 12px; background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .fbar i { background: var(--sol-listrado); }
+:root[data-tema="sol"] body[data-sol] .fbar i.over { background: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .fbar em { background: var(--sol-marrom); width: 3px; top: -3px; bottom: -3px; }
+:root[data-tema="sol"] body[data-sol] .flinha { border-top: var(--sol-borda) solid var(--sol-trilho); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .flinha b { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .fpill { border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); background: var(--sol-sol); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .fpill.neg { background: var(--sol-trilho); color: var(--sol-alerta); border-color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .neg { color: var(--sol-alerta); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .pos { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .fcat { border-top: var(--sol-borda) solid var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .fcat-topo { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .fcat-sub { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .fcat-sub .neg { color: var(--sol-alerta); }
+:root[data-tema="sol"] body[data-sol] .fcat-sub .pos { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .fnav select { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .fnav .icone { border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .fnav .icone:disabled { opacity: .35; }
+:root[data-tema="sol"] body[data-sol] .fx-nome, :root[data-tema="sol"] body[data-sol] .fx-item { fill: var(--sol-marrom); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .fx-val { fill: var(--sol-texto-2); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .fx-nome, :root[data-tema="sol"] body[data-sol] .fx-val, :root[data-tema="sol"] body[data-sol] .fx-item { stroke: var(--sol-creme); }
+:root[data-tema="sol"] body[data-sol] .ferro { background: var(--sol-trilho); color: var(--sol-alerta); border: var(--sol-borda) solid var(--sol-alerta); border-radius: var(--sol-raio-p); }
+:root[data-tema="sol"] body[data-sol] .nota-fin { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .topo .icone.girando, :root[data-tema="sol"] body[data-sol] .topo [data-acao="fin-atualizar"] { border: var(--sol-borda) solid var(--sol-marrom); }

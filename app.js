@@ -277,7 +277,7 @@ function montarCasca() {
     ${demo ? '<p class="selo-demo">demonstração · nada é salvo</p>' : ''}${DEFS}`;
 }
 
-const TELAS_SOL = new Set(['hoje', 'semana', 'mes', 'compras', 'projetos']); // telas já no tema Pôr do sol
+const TELAS_SOL = new Set(['hoje', 'semana', 'mes', 'compras', 'projetos', 'financas']); // telas já no tema Pôr do sol
 const LISTRAS = LISTRAS_TOPO;
 function render() {
   const tela = document.getElementById('tela');

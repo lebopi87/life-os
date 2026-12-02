@@ -18,7 +18,7 @@ function barra(gasto, meta, deveria) {
 }
 const pillRitmo = (m) => `<span class="fpill ${m.situacao === 'acima' ? 'neg' : 'pos'}">${rs(m.diferenca)} ${m.situacao === 'acima' ? 'acima' : 'abaixo'} do ritmo</span>`;
 
-import { anel, cabCard, barraFina, visualNovo } from './componentes.js';
+import { anel, cabCard, barraFina, visualNovo, LISTRAS_TOPO } from './componentes.js';
 
 /** cartão de Finanças no Hoje, visual novo: anel gasto × meta, barra com a marca de "deveria estar". */
 export function cardHojeV2(fin) {
@@ -68,7 +68,7 @@ export function telaFinancas(fin) {
   else if (!fin.dados) corpo = fin.erro ? erroBox(fin.erro) : '<p class="vazio">Buscando no Ritmo…</p>';
   else corpo = (fin.erro ? erroBox(fin.erro) : '') + (sub === 'mes' ? abaMes(fin.dados.mes) : abaRenda(fin.dados.fluxo));
   const quando = fin.dados?.geradoEm ? new Date(fin.dados.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-  return `<header class="topo"><div><p class="sobre">Finanças · do Ritmo</p><h1>${sub === 'mes' ? 'Mês' : 'Renda'}</h1></div>
+  return `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Finanças · do Ritmo</p><h1>${sub === 'mes' ? 'Mês' : 'Renda'}</h1></div>
       <button class="icone${fin.carregando ? ' girando' : ''}" type="button" data-acao="fin-atualizar" aria-label="Atualizar">↻</button></header>
     ${seg}${corpo}
     <p class="nota-fin">${fin.carregando ? 'Atualizando…' : quando ? `Atualizado às ${quando}` : ''} · lançamentos só no Ritmo</p>`;
@@ -97,7 +97,8 @@ function abaMes(m) {
 }
 
 // ---------- Para onde vai a renda ----------
-const CORES = { fixos: 'var(--compromisso)', variaveis: 'var(--tarefa)', economia: 'var(--primaria)', livre: 'var(--texto-2)' };
+// cores do gráfico "para onde vai a renda": variáveis próprias (o tema define), com as antigas como reserva
+const CORES = { fixos: 'var(--fin-fixos, var(--compromisso))', variaveis: 'var(--fin-variaveis, var(--tarefa))', economia: 'var(--fin-economia, var(--primaria))', livre: 'var(--fin-livre, var(--texto-2))' };
 
 function abaRenda(f) {
   if (!f?.chave) return '<p class="vazio">Ainda não há meses na planilha do Ritmo.</p>';
@@ -187,7 +188,7 @@ function fluxoSvg(f) {
   for (const p of pessoas) {
     const a = acc, b = acc + p.valor; acc = b;
     const yp = topo + a * k, hp = p.valor * k;
-    barra(x0, yp, hp, 'var(--primaria)');
+    barra(x0, yp, hp, 'var(--fin-renda, var(--primaria))');
     let ga = 0;
     for (const g of grupos) {
       const c = ga, d = ga + g.valor; ga = d;
