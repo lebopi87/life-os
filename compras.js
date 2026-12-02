@@ -89,7 +89,7 @@ export function cardComprasHojeV2() {
   const p = pendentes();
   return `<section class="v-card">${cabCard('carrinho', 'ciano', 'Compras', { mais: 'data-acao="cp-abrir"', maisRotulo: 'Adicionar à lista' })}
     <button type="button" class="vh-card-botao" data-acao="cp-abrir" style="border:0;background:none;padding:0">
-      <span class="vh-compras"><span class="grande">${p.length}</span><span class="vh-sub">${p.length === 1 ? 'item na lista' : 'itens na lista'}</span></span>
+      <span class="vh-compras"><span class="grande" data-contar="${p.length}">${p.length}</span><span class="vh-sub">${p.length === 1 ? 'item na lista' : 'itens na lista'}</span></span>
       <p class="vh-mini-lista">${p.length ? esc(p.slice(0, 6).map((i) => i.nome).join(' · ') + (p.length > 6 ? ' …' : '')) : 'Lista vazia. Toque para adicionar.'}</p></button></section>`;
 }
 

@@ -4,7 +4,7 @@ import {
   DIAS_CURTOS, DIAS_LONGOS, MESES, MESES_CURTOS, ROTULO_TIPO, ROTULO_REC,
 } from './nucleo.js';
 import { criarLoja } from './dados.js';
-import { visualNovo, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
+import { visualNovo, temaSol, contarNumeros, icone, anel, faixaSemana, cabCard, DEFS } from './componentes.js';
 import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude, prepararArquivo } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
@@ -168,13 +168,17 @@ function telaHojeV2() {
     return { dia: dy, sem: DIAS_CURTOS[d.getDay()], num: d.getDate(), hoje: dy === h, passado: dy < h, itens: doDia(dy).length };
   });
 
-  const tituloHoje = `${DIAS_LONGOS[agora.getDay()]}${agora.getDay() % 6 ? '-feira' : ''}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
-  let html = st.foto
+  const diaSemana = `${DIAS_LONGOS[agora.getDay()].replace(/^./, (c) => c.toUpperCase())}${agora.getDay() % 6 ? '-feira' : ''}`, diaMes = `${agora.getDate()} de ${MESES[agora.getMonth()]}`;
+  const tituloHoje = `${diaSemana}, ${diaMes}`;
+  const cabSol = `<div class="sol-listras cima" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="sol-cab"><span class="sol-sol" aria-hidden="true"></span><h1><span>${diaSemana},</span> <span>${diaMes}</span></h1>
+      <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
+  let html = cabSol + (st.foto
     ? `<header class="vh-foto"><img src="${esc(st.foto)}" alt="Foto da família" decoding="async">
         <div class="vh-foto-txt"><h1>${tituloHoje}</h1></div>
         <button class="icone vh-foto-menu" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`
-    : `<header class="topo"><div><h1>${tituloHoje}</h1></div>
-    <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`;
+    : `<header class="topo vh-cab-padrao"><div><h1>${tituloHoje}</h1></div>
+    <button class="icone" type="button" data-acao="menu" aria-label="Menu">⋯</button></header>`);
   html += faixaSemana(dias);
 
   const pct = deHoje.length ? (feitosHoje / deHoje.length) * 100 : 0;
@@ -264,7 +268,7 @@ function montarCasca() {
   $app.innerHTML = `
     <main id="tela" tabindex="-1"></main>
     <button class="fab" type="button" data-acao="novo" aria-label="Novo item">+</button>
-    <nav class="abas" aria-label="Telas">
+    <nav class="abas" aria-label="Telas"><div class="sol-listras rodape" aria-hidden="true"><i></i><i></i><i></i></div>
       ${[['hoje', '☀️', 'sol', 'Hoje'], ['agenda', '📅', 'calendario', 'Agenda'], ['compras', '🛒', 'carrinho', 'Compras'], ['projetos', '🎯', 'alvo', 'Projetos'],
         ['financas', '💰', 'carteira', 'Finanças'], ['saude', '❤️', 'coracao', 'Saúde'], ['pets', '🐾', 'pata', 'Pets']]
         .map(([k, i, svg, r]) => `<button type="button" data-acao="aba" data-aba="${k}"><span class="aba-ic" aria-hidden="true">${i}</span>${icone(svg, 'aba-svg')}<span class="aba-rot">${r}</span></button>`).join('')}
@@ -277,8 +281,15 @@ function render() {
   if (!tela) return;
   if (!st.carregou) { tela.innerHTML = '<p class="carregando">Carregando…</p>'; return; }
   document.body.dataset.tela = st.tela; // o + da agenda some em Finanças e Saúde
+  const abrindo = st.tela === 'hoje' && temaSol() && visualNovo() && !st.aberturaIni;
+  if (abrindo) st.aberturaIni = performance.now();
+  const passou = st.aberturaIni ? (performance.now() - st.aberturaIni) / 1000 : 99;
+  tela.classList.toggle('sol-abertura', st.tela === 'hoje' && passou < 2.2);
+  tela.style.setProperty('--sol-passou', `${Math.min(passou, 9).toFixed(2)}s`);
+  if (abrindo) setTimeout(() => tela.classList.remove('sol-abertura'), 2300);
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
     : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : st.tela === 'pets' ? telaPets() : telaMes();
+  if (st.tela === 'hoje' && passou < 1.2) contarNumeros(tela);
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === (['semana', 'mes'].includes(st.tela) ? 'agenda' : st.tela) ? 'page' : 'false'));
 }
 
@@ -416,6 +427,7 @@ function abrirMenu() {
     ${blocoGoogle}
     <label class="linha-menu" style="cursor:pointer">${st.foto ? 'Trocar a foto da família' : 'Pôr uma foto da família'}<input type="file" accept="image/*" id="menu-foto" hidden></label>
     ${st.foto ? '<button type="button" class="linha-menu" data-menu="tirar-foto">Tirar a foto da família</button>' : ''}
+    <button type="button" class="linha-menu" data-menu="tema">${temaSol() ? 'Desligar a prévia do tema Pôr do sol' : 'Experimentar o tema Pôr do sol (prévia)'}</button>
     <button type="button" class="linha-menu" data-menu="visual">${visualNovo() ? 'Usar o visual antigo' : 'Usar o visual novo'}</button>
     <button type="button" class="linha-menu" data-menu="recarregar">Recarregar</button>
     <button type="button" class="linha-menu perigo" data-menu="sair">Sair da conta</button>`, (folha) => {
@@ -460,6 +472,12 @@ function abrirMenu() {
         fecharFolha();
         try { st.google = await loja.google('desconectar'); toast('Google Agenda desconectado'); }
         catch { toast('Não consegui desconectar. Tente de novo.'); }
+      }
+      if (op === 'tema') {
+        const ligar = !temaSol();
+        try { localStorage.setItem('lifeos:tema', ligar ? 'sol' : 'nenhum'); } catch { /* ok */ }
+        if (ligar) document.documentElement.dataset.tema = 'sol'; else delete document.documentElement.dataset.tema;
+        st.aberturaIni = 0; fecharFolha(); render();
       }
       if (op === 'tirar-foto') {
         if (!confirm('Tirar a foto da família do Hoje? Ela é apagada do armazenamento.')) return;

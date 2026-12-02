@@ -229,7 +229,7 @@ export function cardProjetoHojeV2() {
   const e = proximaEtapa(p.id), g = progresso(p);
   return `<section class="v-card">${cabCard('alvo', 'ambar', 'Projeto em foco')}
     <button type="button" class="vh-card-botao" data-acao="pj-ir" data-id="${esc(p.id)}" style="border:0;background:none;padding:0">
-      <span class="vh-num">${anel(g.pctE ?? 0, g.total ? `${g.pctE}%` : '—', { sub: 'etapas', rotulo: g.total ? `${g.feitas} de ${g.total} etapas` : 'sem etapas' })}
+      <span class="vh-num">${anel(g.pctE ?? 0, g.total ? `<span data-contar="${g.pctE}" data-fmt="pct">${g.pctE}%</span>` : '—', { sub: 'etapas', rotulo: g.total ? `${g.feitas} de ${g.total} etapas` : 'sem etapas' })}
         <span class="vh-num-txt"><b style="font-size:16px;font-weight:600">${esc(p.emoji || '🎯')} ${esc(p.titulo)}</b>
           <span class="vh-sub">${e ? `Próxima: ${esc(e.titulo)}${e.data ? ` · ${esc(quando(e))}` : ''}` : 'Sem etapas pendentes'}</span></span></span>
       <span class="vh-dupla"><span><small>${g.est ? `${brl(g.g)} de ${brl(g.est)}` : `${brl(g.g)} guardados`}</small>${barraFina(g.pctD ?? 0, { tom: 'ambar' })}</span>

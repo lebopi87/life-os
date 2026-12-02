@@ -30,8 +30,8 @@ export function cardHojeV2(fin) {
   else if (!m.existe) corpo = `<p class="vh-sub">Ainda não há aba de ${esc(m.nome)} no Ritmo.</p>`;
   else {
     const pct = m.meta > 0 ? (m.gasto / m.meta) * 100 : 0, acima = m.situacao === 'acima';
-    corpo = `<div class="vh-num">${anel(pct, `${Math.round(pct)}%`, { sub: 'da meta', alerta: m.gasto > m.meta, rotulo: `${Math.round(pct)}% da meta gastos` })}
-      <div class="vh-num-txt"><span class="grande">${rs0(m.gasto)} <small>/ ${rs0(m.meta)}</small></span>
+    corpo = `<div class="vh-num">${anel(pct, `<span data-contar="${Math.round(pct)}" data-fmt="pct">${Math.round(pct)}%</span>`, { sub: 'da meta', alerta: m.gasto > m.meta, rotulo: `${Math.round(pct)}% da meta gastos` })}
+      <div class="vh-num-txt"><span class="grande"><span data-contar="${Math.round(m.gasto)}" data-fmt="brl0">${rs0(m.gasto)}</span> <small>/ ${rs0(m.meta)}</small></span>
         <span class="vh-selo ${acima ? 'neg' : 'pos'}">${rs(m.diferenca)} ${acima ? 'acima' : 'abaixo'} do ritmo</span></div></div>
       <div style="margin-top:12px">${barraFina(pct, { marca: m.meta > 0 ? (m.deveria / m.meta) * 100 : null, tom: m.gasto > m.meta ? 'coral' : '' })}</div>
       <p class="vh-sub" style="margin:6px 0 0">A marca na barra é onde o gasto deveria estar hoje.</p>`;

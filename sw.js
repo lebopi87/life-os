@@ -1,7 +1,7 @@
 ﻿// Life OS — service worker: abre rápido e funciona sem internet (a casca do app).
 // Os dados (Supabase) sempre vão para a rede.
-const CACHE = 'lifeos-v24';
-const CASCA = ['./', 'index.html', 'estilo.css', 'visual.css', 'componentes.js', 'app.js', 'nucleo.js', 'dados.js', 'financas.js', 'saude.js', 'saude-b.js', 'saude-c.js', 'projetos.js', 'compras.js', 'compras-nucleo.js', 'pets.js', 'manifest.webmanifest',
+const CACHE = 'lifeos-v25';
+const CASCA = ['./', 'index.html', 'estilo.css', 'visual.css', 'tema.css', 'componentes.js', 'app.js', 'nucleo.js', 'dados.js', 'financas.js', 'saude.js', 'saude-b.js', 'saude-c.js', 'projetos.js', 'compras.js', 'compras-nucleo.js', 'pets.js', 'manifest.webmanifest',
   'icones/favicon-32.png', 'icones/icone-192.png', 'icones/apple-touch-icon.png'];
 
 self.addEventListener('install', (ev) => {

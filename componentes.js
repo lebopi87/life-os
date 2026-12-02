@@ -2,6 +2,32 @@
 
 /** visual novo ligado? (padrão; o antigo pelo menu ou ?visual=antigo) */
 export const visualNovo = () => document.documentElement.dataset.visual === 'novo';
+/** tema "Pôr do sol" ligado? (prévia: ?tema=sol ou menu) */
+export const temaSol = () => document.documentElement.dataset.tema === 'sol';
+
+const reduzir = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const FMT = {
+  brl0: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }),
+  int: new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }),
+};
+/** números contam do zero até o valor (só na abertura; respeita "reduzir movimento"). O texto final é o original. */
+export function contarNumeros(raiz, ms = 900) {
+  if (reduzir()) return;
+  for (const el of raiz.querySelectorAll('[data-contar]')) {
+    const alvo = Number(el.dataset.contar), final = el.textContent, fmt = el.dataset.fmt || 'int';
+    if (!Number.isFinite(alvo) || alvo === 0) continue;
+    const ini = performance.now();
+    const passo = (t) => {
+      if (!el.isConnected) return;
+      const p = Math.min(1, (t - ini) / ms), e = 1 - (1 - p) ** 4;
+      if (p >= 1) { el.textContent = final; return; }
+      const v = Math.round(alvo * e);
+      el.textContent = fmt === 'pct' ? `${v}%` : (FMT[fmt] || FMT.int).format(v);
+      requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  }
+}
 
 // Ícones de linha (24×24, traço fino, cor do texto).
 const P = {
