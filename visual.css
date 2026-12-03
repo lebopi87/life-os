@@ -110,7 +110,6 @@
 /* cartões: branco levemente translúcido, raio grande, sombra difusa, sem borda */
 :root[data-visual="novo"] .fbox,
 :root[data-visual="novo"] .lista,
-:root[data-visual="novo"] .rotina,
 :root[data-visual="novo"] .fcard,
 :root[data-visual="novo"] .pj-card,
 :root[data-visual="novo"] .cp-itens,
@@ -260,7 +259,6 @@
 .vh-grade { display: grid; grid-template-columns: 1fr; gap: 0; }
 .vh-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
 .vh-dupla small { display: block; font-size: 12px; color: var(--v-texto-2); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-visual="novo"] .rotina { margin-top: var(--v-esp-4); }
 
 /* ---------- tablet e desktop: menu lateral e grade ---------- */
 @media (min-width: 900px) {

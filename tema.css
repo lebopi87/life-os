@@ -114,8 +114,7 @@
 :root[data-tema="sol"] body[data-sol] .v-dia.hoje i.tem { background: var(--sol-marrom); }
 
 /* ---- cartões: contorno marrom de 2px, cantos de 16px, sem sombra ---- */
-:root[data-tema="sol"] body[data-sol] .v-card,
-:root[data-tema="sol"] body[data-sol] .rotina {
+:root[data-tema="sol"] body[data-sol] .v-card {
   background: var(--sol-cartao); border: var(--sol-borda) solid var(--sol-borda-cor); border-radius: var(--sol-raio);
   box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
@@ -189,9 +188,6 @@
 :root[data-tema="sol"] body[data-sol] .atrasado .meta { color: var(--sol-alerta); font-weight: 500; }
 :root[data-tema="sol"] body[data-sol] .prio { background: var(--sol-listra-3); box-shadow: 0 0 0 2px var(--sol-marrom); }
 
-/* rotina */
-:root[data-tema="sol"] body[data-sol] .rotina summary { font-weight: 500; }
-:root[data-tema="sol"] body[data-sol] .rot li { border-top-color: var(--sol-trilho); }
 
 /* botão + flutuante e barra de baixo */
 :root[data-tema="sol"] body[data-sol] .fab {
@@ -248,7 +244,7 @@
   @keyframes sol-desliza { from { transform: scaleX(0); } }
 
   .sol-abertura .sol-cab, .sol-abertura .vh-foto, .sol-abertura .v-semana,
-  .sol-abertura .vh-col > section, .sol-abertura .vh-col > .rotina {
+  .sol-abertura .vh-col > section {
     animation: sol-entra var(--sol-abertura) var(--sol-saida) both; animation-delay: calc(0s - var(--p));
   }
   .sol-abertura .vh-foto { animation-delay: calc(var(--sol-cascata) * 1 - var(--p)); }

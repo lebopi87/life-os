@@ -14,7 +14,7 @@ import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProj
 const demo = new URLSearchParams(location.search).has('demo');
 const $app = document.getElementById('app');
 const st = {
-  tela: 'hoje', itens: [], feitos: new Set(), rotina: null, sessao: null,
+  tela: 'hoje', itens: [], feitos: new Set(), sessao: null,
   refSemana: new Date(), refMes: new Date(), diaSel: ymd(new Date()), carregou: false,
   google: { conectado: false, email: null },
   membros: [], // família (para mostrar de quem é cada item compartilhado)
@@ -97,18 +97,6 @@ function cabecalho(titulo, sobre, direita = '') {
 }
 
 // ---------- telas ----------
-function rotinaHoje() {
-  const r = st.rotina;
-  if (!r || !r.modelos) return null;
-  const agora = new Date();
-  const modelo = Object.values(r.modelos).find((m) => m && !m.del && (m.dias || []).includes(agora.getDay()));
-  if (!modelo) return null;
-  const feitos = (r.dias && r.dias[ymd(agora)] && r.dias[ymd(agora)].feitos) || {};
-  const itens = [...(modelo.itens || [])].sort((a, b) => (a.hora || '').localeCompare(b.hora || ''))
-    .map((i) => ({ hora: i.hora, titulo: i.titulo, feito: !!feitos[i.id] }));
-  return { nome: modelo.nome, itens };
-}
-
 function telaHoje() {
   if (visualNovo()) return telaHojeV2();
   const agora = new Date();
@@ -139,15 +127,6 @@ function telaHoje() {
     html += `</section>`;
   }
 
-  const rot = rotinaHoje();
-  if (rot) {
-    const n = rot.itens.filter((i) => i.feito).length;
-    html += `<details class="rotina" data-memoria="rotina-aberta"${lembrar('rotina-aberta', false) ? ' open' : ''}>
-      <summary><span>Rotina · ${esc(rot.nome)}</span><span class="cont">${n}/${rot.itens.length}</span></summary>
-      <ul class="rot">${rot.itens.map((i) => `<li class="${i.feito ? 'feito' : ''}"><span class="hora">${esc(i.hora || '')}</span><span>${esc(i.titulo)}</span></li>`).join('')}</ul>
-      <p class="nota">Lido do compasso · marque por lá</p>
-    </details>`;
-  }
   return html;
 }
 
@@ -195,14 +174,6 @@ function telaHojeV2() {
       ${semData.length ? `<h3>Sem data</h3>${lista(semData)}` : ''}</section>`;
   }
   let col2 = cardHojeV2(st.fin) + cardComprasHojeV2() + cardProjetoHojeV2();
-  const rot = rotinaHoje();
-  if (rot) {
-    const n = rot.itens.filter((i) => i.feito).length;
-    col2 += `<details class="rotina" data-memoria="rotina-aberta"${lembrar('rotina-aberta', false) ? ' open' : ''}>
-      <summary><span>Rotina · ${esc(rot.nome)}</span><span class="cont">${n}/${rot.itens.length}</span></summary>
-      <ul class="rot">${rot.itens.map((i) => `<li class="${i.feito ? 'feito' : ''}"><span class="hora">${esc(i.hora || '')}</span><span>${esc(i.titulo)}</span></li>`).join('')}</ul>
-      <p class="nota">Lido do compasso · marque por lá</p></details>`;
-  }
   return html + `<div class="vh-grade"><div class="vh-col">${col1}</div><div class="vh-col">${col2}</div></div>`;
 }
 
@@ -306,10 +277,10 @@ function render() {
 
 async function carregar() {
   try {
-    const [itens, feitos, rotina] = await Promise.all([
-      loja.listarItens(), loja.listarFeitos(ymd(somaDias(new Date(), -400))), loja.rotina().catch(() => null),
+    const [itens, feitos] = await Promise.all([
+      loja.listarItens(), loja.listarFeitos(ymd(somaDias(new Date(), -400))),
     ]);
-    st.itens = itens; st.feitos = new Set(feitos.map((f) => chave(f.item_id, f.data))); st.rotina = rotina; st.carregou = true;
+    st.itens = itens; st.feitos = new Set(feitos.map((f) => chave(f.item_id, f.data))); st.carregou = true;
   } catch (e) {
     console.error(e);
     toast('Não consegui carregar. Verifique a internet.');

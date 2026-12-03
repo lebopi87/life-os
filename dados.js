@@ -95,10 +95,6 @@ async function lojaSupabase() {
     },
     async marcar(id, data) { ok(await sb.from('lifeos_feitos').upsert({ item_id: id, data }, { onConflict: 'item_id,data', ignoreDuplicates: true })); },
     async desmarcar(id, data) { ok(await sb.from('lifeos_feitos').delete().eq('item_id', id).eq('data', data)); },
-    // Rotina do compasso: SOMENTE LEITURA. Nunca escrever em agenda_estado.
-    async rotina() {
-      return ok(await sb.from('agenda_estado').select('modelos:dados->modelos, dias:dados->dias').maybeSingle());
-    },
   };
 }
 
@@ -161,14 +157,6 @@ function lojaDemo() {
     async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
     async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
-    async rotina() {
-      const t = ['05:30 Acordar', '06:00 Academia', '07:30 Café da manhã', '08:00 Trabalho', '12:00 Almoço', '18:30 Jantar', '22:00 Dormir'];
-      return {
-        modelos: { m: { nome: 'Dia de exemplo', dias: [0, 1, 2, 3, 4, 5, 6], del: false,
-          itens: t.map((x, k) => ({ id: `r${k}`, hora: x.slice(0, 5), titulo: x.slice(6) })) } },
-        dias: { [d(0)]: { feitos: { r0: 1, r1: 1 } } },
-      };
-    },
   };
 }
 
