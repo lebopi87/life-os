@@ -487,7 +487,7 @@ body[data-tela="projetos"] .fab { display: none; }
 .pj-linha-tit { display: flex; gap: 8px; margin-bottom: 12px; }
 .pj-linha-tit input { border: 1px solid var(--linha); background: var(--fundo); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .pj-linha-tit input[name="titulo"] { flex: 1; font-size: 17px; }
-.pj-in-emoji { width: 56px; text-align: center; font-size: 22px; }
+.pj-linha-tit .pj-in-emoji { flex: 0 0 56px; width: 56px; text-align: center; font-size: 22px; padding: 6px; }
 .pj-mais-campos { margin: 4px 0 6px; }
 .pj-mais-campos summary { cursor: pointer; color: var(--primaria); font-size: 14px; padding: 6px 0 10px; }
 .pj-in-valor { font-size: 22px !important; font-variant-numeric: tabular-nums; }
