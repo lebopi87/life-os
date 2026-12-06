@@ -586,3 +586,40 @@ div.pt-linha { padding: 8px 0; }
 /* campos em duas colunas não estouram o cartão */
 .duas > * { min-width: 0; }
 .duas .campo input, .duas .campo select { width: 100%; min-width: 0; }
+
+/* ---------- Recados (chat da família) ---------- */
+.rc-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rc-mini li { font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.rc-mini b { font-weight: 600; }
+.rc-mini small, .rc-vazio-mini { color: var(--texto-2); font-size: 12.5px; }
+.rc-abrir { border: 0; background: none; padding: 0; text-align: left; width: 100%; color: inherit; }
+.rc-form { display: flex; gap: 8px; margin-top: 12px; }
+.rc-form input { flex: 1; min-width: 0; border: 1px solid var(--linha); background: var(--fundo); border-radius: 12px; padding: 11px 12px; font-size: 16px; color: var(--texto); }
+.rc-enviar { width: 48px; padding: 0; display: grid; place-items: center; flex: none; }
+.rc-enviar .ic { width: 20px; height: 20px; }
+.rc-novas { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--primaria-suave); color: var(--texto); }
+.rc-conversa { display: flex; flex-direction: column; height: min(80dvh, 680px); }
+.rc-titulo { margin: 0 0 8px; }
+.rc-lista { list-style: none; margin: 0; padding: 4px 2px 8px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; }
+.rc-dia { align-self: center; margin: 8px 0 2px; }
+.rc-dia span { font-size: 12px; color: var(--texto-2); padding: 2px 10px; border-radius: 999px; background: var(--superficie-2); }
+.rc-dia span::first-letter { text-transform: uppercase; }
+.rc-msg { display: flex; }
+.rc-msg.meu { justify-content: flex-end; }
+.rc-balao {
+  max-width: 82%; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 12px 6px; border-radius: 16px;
+  border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); font: inherit;
+}
+.rc-msg.meu .rc-balao { background: var(--primaria-suave); border-bottom-right-radius: 5px; }
+.rc-msg:not(.meu) .rc-balao { border-bottom-left-radius: 5px; }
+.rc-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.35; }
+.rc-balao small { align-self: flex-end; font-size: 11.5px; color: var(--texto-2); }
+.rc-visto { align-self: flex-end; font-size: 12px; color: var(--texto-2); padding-right: 4px; }
+.rc-vazio { margin: auto; text-align: center; }
+.rc-citacao { margin: 0 2px 10px; font-style: italic; color: var(--texto-2); overflow-wrap: anywhere; }
+/* bolinha de recado novo no ícone Hoje */
+.abas button[data-novo] { position: relative; }
+.abas button[data-novo]::after {
+  content: ""; position: absolute; top: 4px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%;
+  background: var(--perigo); box-shadow: 0 0 0 2px var(--fundo);
+}

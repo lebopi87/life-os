@@ -28,6 +28,7 @@ async function lojaSupabase() {
     saude: saudeSupabase(sb),
     projetos: projetosSupabase(sb),
     compras: comprasSupabase(sb),
+    chat: chatSupabase(sb),
     pets: petsSupabase(sb),
     async convidar(membroId, email) {
       const { data, error } = await sb.functions.invoke('lifeos-convidar', { body: { membro_id: membroId, email } });
@@ -126,7 +127,7 @@ function lojaDemo() {
   const espera = () => new Promise((r) => setTimeout(r, 120));
   return {
     demo: true,
-    async sessao() { return { user: { email: 'demonstração' } }; },
+    async sessao() { return { user: { id: 'u1', email: 'demonstração' } }; },
     _foto: null,
     async fotoFamilia() { return this._foto; },
     async trocarFotoFamilia(f, arq) { this._foto = URL.createObjectURL(arq.blob); this._ajuste = null; },
@@ -151,6 +152,7 @@ function lojaDemo() {
     saude: saudeDemoInst,
     projetos: projetosDemo(itens, novo),
     compras: comprasDemo(),
+    chat: chatDemo(),
     pets: petsDemo(itens, novo),
     async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
@@ -631,6 +633,48 @@ function projetosDemo(itensAgenda, novoItem) {
       if (v) Object.assign(v, { texto, revisado_em: ymd(new Date()) }); else { v = { id: id(), horizonte, texto, revisado_em: ymd(new Date()) }; visao.push(v); }
       return { ...v };
     },
+  };
+}
+
+// ---------- Recados (chat da família, em tempo real) ----------
+function chatSupabase(sb) {
+  return {
+    /** as mensagens mais recentes, da mais antiga para a mais nova */
+    async listar(limite = 200) {
+      const l = ok(await sb.from('lifeos_mensagens').select('id, autor, texto, created_at').order('created_at', { ascending: false }).limit(limite));
+      return l.reverse();
+    },
+    async enviar(texto) { return ok(await sb.from('lifeos_mensagens').insert({ texto }).select('id, autor, texto, created_at').single()); },
+    async excluir(id) { ok(await sb.from('lifeos_mensagens').delete().eq('id', id)); },
+    /** até onde cada um leu: { user_id: lido_ate } */
+    async lidos() { return Object.fromEntries(ok(await sb.from('lifeos_chat_lido').select('user_id, lido_ate')).map((x) => [x.user_id, x.lido_ate])); },
+    async marcarLido(quando) { ok(await sb.from('lifeos_chat_lido').upsert({ lido_ate: quando }, { onConflict: 'user_id' })); },
+    assinar(fn) {
+      const canal = sb.channel('lifeos-recados')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'lifeos_mensagens' }, () => fn())
+        .subscribe();
+      return () => sb.removeChannel(canal);
+    },
+  };
+}
+
+function chatDemo() {
+  const agora = Date.now(), min = 60000;
+  const msgs = [
+    { id: 'r1', autor: 'u2', texto: 'Bom dia! Você consegue buscar o pão na volta?', created_at: new Date(agora - 26 * 60 * min).toISOString() },
+    { id: 'r2', autor: 'u1', texto: 'Consigo sim 👍', created_at: new Date(agora - 25 * 60 * min).toISOString() },
+    { id: 'r3', autor: 'u2', texto: 'Levar o Thor no banho sexta 10h', created_at: new Date(agora - 40 * min).toISOString() },
+    { id: 'r4', autor: 'u2', texto: 'Não esquece que hoje tem dentista às 15h!', created_at: new Date(agora - 12 * min).toISOString() },
+  ];
+  const lidos = { u1: new Date(agora - 60 * min).toISOString(), u2: new Date(agora - 5 * min).toISOString() };
+  let seq = 0;
+  return {
+    async listar() { return msgs.map((m) => ({ ...m })); },
+    async enviar(texto) { const m = { id: `rd-${++seq}`, autor: 'u1', texto, created_at: new Date().toISOString() }; msgs.push(m); return { ...m }; },
+    async excluir(id) { const k = msgs.findIndex((m) => m.id === id); if (k >= 0) msgs.splice(k, 1); },
+    async lidos() { return { ...lidos }; },
+    async marcarLido(q) { lidos.u1 = q; },
+    assinar() { return () => {}; },
   };
 }
 

@@ -640,3 +640,30 @@
 
 /* controles nativos (barra de zoom, caixas de marcar) no laranja do tema */
 :root[data-tema="sol"] body[data-sol] { accent-color: var(--sol-destaque); }
+
+/* =====================================================================
+   RECADOS — balões: os meus em cor de sol, os do outro em creme com contorno
+   ===================================================================== */
+:root[data-tema="sol"] body[data-sol] .rc-mini b { font-weight: 500; color: var(--sol-listra-1); }
+:root[data-tema="sol"] body[data-sol] .rc-mini span { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .rc-mini small, :root[data-tema="sol"] body[data-sol] .rc-vazio-mini { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .rc-form input {
+  background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; border-radius: var(--sol-raio-p); font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] .rc-form input:focus-visible { border-color: var(--sol-destaque); outline: 0; }
+:root[data-tema="sol"] body[data-sol] .rc-enviar .ic { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .rc-novas { background: var(--sol-sol); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .rc-titulo { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 26px; color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .rc-dia span { background: var(--sol-trilho); color: var(--sol-texto-2); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .rc-balao {
+  background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] .rc-msg.meu .rc-balao { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .rc-balao small, :root[data-tema="sol"] body[data-sol] .rc-visto,
+:root[data-tema="sol"] body[data-sol] .rc-citacao { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .abas button[data-novo]::after { background: var(--sol-destaque); box-shadow: 0 0 0 var(--sol-borda) var(--sol-creme); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-tema="sol"] body[data-sol] .rc-balao { transition: transform var(--sol-max) var(--sol-mola); }
+  :root[data-tema="sol"] body[data-sol] .rc-balao:active { transform: scale(.97); transition-duration: .08s; }
+  :root[data-tema="sol"] body[data-sol] .rc-msg:last-child { animation: sol-entra var(--sol-max) var(--sol-saida) both; }
+}

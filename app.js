@@ -8,6 +8,7 @@ import { LISTRAS_TOPO, visualNovo, temaSol, contarNumeros, icone, anel, faixaSem
 import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude, prepararArquivo } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
+import { initChat, iniciarChat, carregarChat, acaoChat, cardRecados, vistoNoHoje } from './chat.js';
 import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje, cardComprasHojeV2 } from './compras.js';
 import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje, cardProjetoHojeV2 } from './projetos.js';
 
@@ -116,6 +117,7 @@ function telaHoje() {
   html += deHoje.length ? lista(deHoje) : `<p class="vazio">Nada marcado para hoje. Aproveite.</p>`;
   html += `</section>`;
 
+  html += cardRecados();
   html += cardComprasHoje();
   html += cardProjetoHoje();
   html += cardHoje(st.fin);
@@ -167,7 +169,7 @@ function telaHojeV2() {
     <div class="vh-resumo">${anel(pct, deHoje.length ? `${feitosHoje}/${deHoje.length}` : '—', { sub: 'feitos', rotulo: `${feitosHoje} de ${deHoje.length} feitos` })}
       <div class="vh-resumo-txt"><b>${resumo}</b>${deHoje.length ? '' : '<span>Aproveite.</span>'}
       ${proximo ? `<span class="vh-prox">${icone('relogio')}${hm(new Date(proximo.item.inicio))} · ${esc(proximo.item.titulo)}</span>` : ''}</div></div>
-    ${deHoje.length ? lista(deHoje) : ''}</section>`;
+    ${deHoje.length ? lista(deHoje) : ''}</section>` + cardRecados();
   if (atrasados.length || semData.length) {
     col1 += `<section class="v-card">${cabCard('alerta', 'coral', 'Pendências', { extra: `<span class="cont">${atrasados.length + semData.length}</span>` })}
       ${atrasados.length ? `<h3>Atrasados</h3>${lista(atrasados, { mostrarData: true })}` : ''}
@@ -272,6 +274,7 @@ function render() {
   tela.innerHTML = st.tela === 'hoje' ? telaHoje() : st.tela === 'semana' ? telaSemana()
     : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : st.tela === 'pets' ? telaPets() : telaMes();
   if (st.tela === 'hoje' && passou < 1.2) contarNumeros(tela);
+  if (st.tela === 'hoje') vistoNoHoje();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === (['semana', 'mes'].includes(st.tela) ? 'agenda' : st.tela) ? 'page' : 'false'));
 }
 
@@ -574,11 +577,11 @@ const opcoes = (pares, atual) => pares.map(([v, r]) => `<option value="${v}"${St
 const segmentado = (nome, pares, atual) => `<div class="seg" role="radiogroup">${pares.map(([v, r]) =>
   `<label><input type="radio" name="${nome}" value="${v}"${v === atual ? ' checked' : ''}><span>${r}</span></label>`).join('')}</div>`;
 
-function abrirItem({ id = null, dia = null } = {}) {
+function abrirItem({ id = null, dia = null, texto = '' } = {}) {
   const item = id ? st.itens.find((i) => i.id === id) : null;
   const ini = item?.inicio ? new Date(item.inicio) : null;
   const v = {
-    texto: item?.titulo || '',
+    texto: item?.titulo || texto,
     data: ini ? ymd(ini) : '',
     hora: ini && !item.dia_inteiro ? hm(ini) : '',
     fim: item?.fim ? hm(new Date(item.fim)) : '',
@@ -715,6 +718,7 @@ document.addEventListener('click', (ev) => {
   if (acao.startsWith('sd-') || acao.startsWith('sb-')) return acaoSaude(acao, b);
   if (acao.startsWith('pj-')) return acaoProjetos(acao, b);
   if (acao.startsWith('cp-')) return acaoCompras(acao, b);
+  if (acao.startsWith('rc-')) return acaoChat(acao, b);
   if (acao.startsWith('pt-')) return acaoPets(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
@@ -767,7 +771,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); carregarFoto(); if (st.tela === 'pets') carregarPets(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); carregarChat(); carregarFoto(); if (st.tela === 'pets') carregarPets(); }
 });
 
 // ---------- login ----------
@@ -849,6 +853,7 @@ async function iniciarApp() {
   if (st.tela === 'saude') carregarSaude();
   carregarProjetos(); // também alimenta o cartão do Hoje
   iniciarCompras(); // lista + tempo real
+  iniciarChat(); // recados + tempo real
   if (st.tela === 'pets') carregarPets();
 }
 
@@ -864,6 +869,7 @@ async function iniciar() {
     agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
   initPets({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
     agendaMudou: () => { carregar(); agendarSync(0); } });
+  initChat({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, abrirItem });
   initCompras({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara });
   initProjetos({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
     agendaMudou: () => { carregar(); agendarSync(0); } });
