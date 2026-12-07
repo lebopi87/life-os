@@ -1,6 +1,7 @@
 // Life OS — acesso aos dados.
 // "supabase": banco real (projeto Farol finance). "demo" (?demo na URL): dados de exemplo só na memória.
 import { ymd, somaDias, montarInicio } from './nucleo.js';
+import { periodosFechados, limiteDaMissao } from './missoes-nucleo.js';
 
 // Chave pública (anon): pode ficar no código — quem protege os dados é o RLS do banco.
 const SUPABASE_URL = 'https://brdfotmskbhfomtehbsj.supabase.co';
@@ -713,8 +714,8 @@ function missoesDemo() {
       let m = row.id && missoes.find((x) => x.id === row.id);
       const pid = row.projeto_id || m?.projeto_id;
       if ((!m || m.projeto_id !== pid) && missoes.filter((x) => x.ativa && x.projeto_id === pid).length >= 3) erroMissao({ hint: 'limite_missoes' });
-      if (m) Object.assign(m, row); else { m = { tipo: 'manual', responsavel_id: null, inicio: hoje, ativa: true, ...row, id: id() }; missoes.push(m); }
-      if (m.tipo === 'ritmo') m.frequencia = { 7: 'semanal', 15: 'quinzenal' }[m.dias] || 'mensal';
+      if (m) Object.assign(m, row); else { m = { tipo: 'manual', responsavel_id: null, inicio: hoje, ativa: true, ciclo: 'corrido', ...row, id: id() }; missoes.push(m); }
+      if (m.tipo === 'ritmo') { if (m.ciclo === 'mes') m.dias = 30; m.frequencia = m.ciclo === 'mes' ? 'mensal' : { 7: 'semanal', 15: 'quinzenal' }[m.dias] || 'mensal'; }
       return { ...m };
     },
     async tirar(mid) { const m = missoes.find((x) => x.id === mid); if (m) m.ativa = false; },
@@ -735,11 +736,11 @@ function missoesDemo() {
       await new Promise((r) => setTimeout(r, 600));
       const novas = [];
       for (const m of missoes.filter((x) => x.ativa && x.tipo === 'ritmo')) {
-        for (let ini = m.inicio; ymd(somaDias(new Date(ini + 'T12:00'), m.dias - 1)) < hoje; ini = ymd(somaDias(new Date(ini + 'T12:00'), m.dias))) {
+        for (const { ini, fim } of periodosFechados(m, hoje)) {
           if (conferencias.some((c) => c.missao_id === m.id && c.periodo_inicio === ini)) continue;
           const meta = { Mercado: 1500, 'Alimentação': 900, Lazer: 600, Transporte: 400, 'Cuidados pessoais': 250 }[m.categoria] || 300;
-          const limite = Math.round((meta * m.dias) / 30 * 100) / 100, gasto = Math.round(limite * 0.78 * 100) / 100, dentro = gasto <= limite;
-          const c = { missao_id: m.id, projeto_id: m.projeto_id, periodo_inicio: ini, periodo_fim: ymd(somaDias(new Date(ini + 'T12:00'), m.dias - 1)), gasto, limite, dentro, pontos: dentro ? m.pontos : 0, created_at: new Date().toISOString() };
+          const limite = limiteDaMissao(m, meta), gasto = Math.round(limite * 0.78 * 100) / 100, dentro = gasto <= limite;
+          const c = { missao_id: m.id, projeto_id: m.projeto_id, periodo_inicio: ini, periodo_fim: fim, gasto, limite, dentro, pontos: dentro ? m.pontos : 0, created_at: new Date().toISOString() };
           conferencias.push(c); novas.push(c);
           if (dentro) pontos.push({ id: id(), missao_id: m.id, projeto_id: m.projeto_id, titulo: m.titulo, pontos: m.pontos, periodo: ini, quem: null, created_at: new Date().toISOString() });
         }

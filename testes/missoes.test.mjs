@@ -56,8 +56,10 @@ test('automáticas: limite = meta mensal × dias ÷ 30', async () => {
   assert.equal(limitePeriodo(400, 15), 200);
   assert.equal(limitePeriodo(1000, 7), 233.33);
   const o = opcoesRitmo('Mercado', 1800);
-  assert.deepEqual(o.map((x) => [x.dias, x.frequencia, x.pontos, x.limite]), [[7, 'semanal', 50, 420], [15, 'quinzenal', 100, 900], [30, 'mensal', 200, 1800]]);
+  assert.deepEqual(o.map((x) => [x.dias, x.ciclo, x.frequencia, x.pontos, x.limite]),
+    [[7, 'corrido', 'semanal', 50, 420], [15, 'corrido', 'quinzenal', 100, 900], [30, 'corrido', 'mensal', 200, 1800], [30, 'mes', 'mensal', 200, 1800]]);
   assert.equal(o[0].titulo, '1 semana de gastos em Mercado dentro do ritmo');
+  assert.equal(o[3].titulo, 'Finalizar o mês dentro do ritmo na categoria Mercado');
 });
 
 test('automáticas: período em blocos a partir do início, "dia X de N"', async () => {
@@ -67,4 +69,17 @@ test('automáticas: período em blocos a partir do início, "dia X de N"', async
   assert.deepEqual(periodoRitmo(m, '2026-12-07'), { ini: '2026-12-01', fim: '2026-12-07', dia: 7, n: 7 });
   assert.deepEqual(periodoRitmo(m, '2026-12-08'), { ini: '2026-12-08', fim: '2026-12-14', dia: 1, n: 7 });
   assert.deepEqual(periodoRitmo({ inicio: '2026-12-20', dias: 15 }, '2027-01-05'), { ini: '2027-01-04', fim: '2027-01-18', dia: 2, n: 15 });
+});
+
+test('automáticas: "finalizar o mês" segue o mês do calendário', async () => {
+  const { periodoRitmo, periodosFechados, limiteDaMissao } = await import('../missoes-nucleo.js');
+  const m = { inicio: '2026-12-06', dias: 30, ciclo: 'mes' };
+  assert.deepEqual(periodoRitmo(m, '2026-12-06'), { ini: '2026-12-01', fim: '2026-12-31', dia: 6, n: 31 });
+  assert.deepEqual(periodoRitmo(m, '2027-02-10'), { ini: '2027-02-01', fim: '2027-02-28', dia: 10, n: 28 });
+  assert.deepEqual(periodosFechados(m, '2026-12-31'), []);
+  assert.deepEqual(periodosFechados(m, '2027-02-01'), [{ ini: '2026-12-01', fim: '2026-12-31' }, { ini: '2027-01-01', fim: '2027-01-31' }]);
+  assert.equal(limiteDaMissao(m, 1000), 1000);
+  assert.equal(limiteDaMissao({ dias: 7 }, 1000), 233.33);
+  // corridos continuam iguais
+  assert.deepEqual(periodosFechados({ inicio: '2026-12-01', dias: 7 }, '2026-12-15'), [{ ini: '2026-12-01', fim: '2026-12-07' }, { ini: '2026-12-08', fim: '2026-12-14' }]);
 });

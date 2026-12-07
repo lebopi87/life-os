@@ -46,8 +46,16 @@ export function sugestoesPontos(valor) {
 /** Limite do período = meta mensal da categoria × dias do período ÷ 30 (em centavos redondos). */
 export const limitePeriodo = (metaMes, dias) => Math.round(((Number(metaMes) || 0) * dias) / 30 * 100) / 100;
 
-/** Período atual de uma automática: blocos de `dias` dias contados a partir do início da missão. */
+/** Limite de uma automática: ciclo "mes" (mês do calendário) usa a meta do mês inteira. */
+export const limiteDaMissao = (m, metaMes) => (m.ciclo === 'mes' ? Math.round((Number(metaMes) || 0) * 100) / 100 : limitePeriodo(metaMes, m.dias));
+
+/** Período atual de uma automática: blocos de `dias` dias contados a partir do início da missão,
+ *  ou (ciclo "mes") o mês do calendário, de 1º ao último dia. */
 export function periodoRitmo(m, hoje) {
+  if (m.ciclo === 'mes') {
+    const d = deYmd(hoje), fim = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    return { ini: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), fim: ymd(fim), dia: d.getDate(), n: fim.getDate() };
+  }
   const passou = Math.max(0, Math.round((deYmd(hoje) - deYmd(m.inicio)) / 864e5));
   const k = Math.floor(passou / m.dias);
   const ini = ymd(somaDias(deYmd(m.inicio), k * m.dias));
@@ -59,10 +67,26 @@ const FREQ_DIAS = { 7: 'semanal', 15: 'quinzenal', 30: 'mensal' };
 export const freqDosDias = (dias) => FREQ_DIAS[dias] || 'mensal';
 /** As 3 automáticas de uma categoria: semana, quinzena e mês "dentro do ritmo". */
 export function opcoesRitmo(categoria, metaMes) {
-  return PERIODOS_RITMO.map(([dias, nome, pontos]) => ({
-    nivel: 'auto', auto: true, dias, categoria, pontos, frequencia: freqDosDias(dias), limite: limitePeriodo(metaMes, dias),
+  return [...PERIODOS_RITMO.map(([dias, nome, pontos]) => ({
+    nivel: 'auto', auto: true, dias, ciclo: 'corrido', categoria, pontos, frequencia: freqDosDias(dias), limite: limitePeriodo(metaMes, dias),
     titulo: `${nome} de gastos em ${categoria} dentro do ritmo`,
-  }));
+  })), { // mês do calendário: de 1º ao último dia, com a meta do mês
+    nivel: 'auto', auto: true, dias: 30, ciclo: 'mes', categoria, pontos: 200, frequencia: 'mensal', limite: limiteDaMissao({ ciclo: 'mes' }, metaMes),
+    titulo: `Finalizar o mês dentro do ritmo na categoria ${categoria}`,
+  }];
+}
+
+/** Períodos já fechados (fim antes de hoje), do mais antigo ao mais novo — mesma regra do servidor. */
+export function periodosFechados(m, hoje) {
+  const out = [];
+  let ini = m.ciclo === 'mes' ? `${m.inicio.slice(0, 8)}01` : m.inicio;
+  for (let i = 0; i < 1000; i++) {
+    const p = periodoRitmo(m, ini);
+    if (p.fim >= hoje) break;
+    out.push({ ini: p.ini, fim: p.fim });
+    ini = ymd(somaDias(deYmd(p.fim), 1));
+  }
+  return out;
 }
 
 export const fmtPts =(n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');

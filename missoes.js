@@ -9,7 +9,7 @@ import { estadoProjetos, carregarProjetos, excluirProjetoDeFora, conquistarDeFor
 import {
   MAX_MISSOES, FREQS, ROT_FREQ, proximoPeriodo, feitaAgora, vezes, pontosDoProjeto, ativasDoProjeto,
   opcoesManuais, IDEIAS_LIVRES, campoPontos, ligarCampoPontos, lerNumero, fmtPts,
-  periodoRitmo, limitePeriodo, opcoesRitmo, freqDosDias,
+  periodoRitmo, limiteDaMissao, opcoesRitmo, freqDosDias,
 } from './missoes-nucleo.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, carregarRitmo }
@@ -172,7 +172,7 @@ function cartaoAuto(m) {
   if (!temAcesso()) corpo = `<p class="ms-volta">O app confere sozinho no fim de cada período · dia ${per.dia} de ${per.n}</p>`;
   else if (!g?.cats) corpo = `<p class="ms-volta">${g?.erro ? 'Não consegui buscar o gasto no Ritmo agora' : 'Conferindo o gasto no Ritmo…'} · dia ${per.dia} de ${per.n}</p>`;
   else {
-    const meta = g.metas?.[m.categoria], lim = limitePeriodo(meta, m.dias), gasto = Number(g.cats[m.categoria] || 0), acima = gasto > lim;
+    const meta = g.metas?.[m.categoria], lim = limiteDaMissao(m, meta), gasto = Number(g.cats[m.categoria] || 0), acima = gasto > lim;
     corpo = meta ? `<div class="ms-linha ms-gasto"><span>gasto em ${esc(cat)}: <b>${brl(gasto)}</b> de ${brl(lim)}</span><span>dia ${per.dia} de ${per.n}</span></div>
       <span class="fbar ms-bar-auto"><i class="${acima ? 'over' : ''}" style="width:${Math.min(100, lim ? (gasto / lim) * 100 : 0)}%"></i></span>
       ${acima ? '<p class="ms-volta">Passou do ritmo neste período. Respira: o próximo começa do zero.</p>' : ''}`
@@ -394,7 +394,7 @@ function abrirNova() {
           : '<p class="ms-insight">Ideias soltas, sem categoria da planilha. Escolha uma ou escreva a sua.</p>';
         folha.querySelector('#ms-opcoes').innerHTML = ops.map((o, i) => `<button type="button" class="ms-op" data-op="${i}">
           <span class="ms-op-tit">${esc(o.titulo)}</span><span class="ms-nivel ms-${esc(o.nivel === 'média' ? 'media' : o.nivel)}">${esc(o.nivel)}</span>
-          <small>${o.auto ? `limite no período: ${brl(o.limite)} · o app confere sozinho · ` : `${esc(ROT_FREQ[o.frequencia])} · `}sugestão: <b>${fmtPts(o.pontos)} ☀️</b></small></button>`).join('')
+          <small>${o.auto ? `${o.ciclo === 'mes' ? 'de 1º ao último dia do mês · limite' : `${o.dias} dias a partir de hoje · limite`}: ${brl(o.limite)} · o app confere sozinho · ` : `${esc(ROT_FREQ[o.frequencia])} · `}sugestão: <b>${fmtPts(o.pontos)} ☀️</b></small></button>`).join('')
           + '<button type="button" class="ms-op" data-op="-1"><span class="ms-op-tit">Escrever a minha</span></button>';
         return;
       }
@@ -417,7 +417,7 @@ function abrirNova() {
       const pid = f.projeto.value;
       if (!pid || ativasDoProjeto(pid, M.missoes) >= MAX_MISSOES) { aviso.textContent = `Esse projeto já tem ${MAX_MISSOES} missões. Cumpra ou tire uma para abrir espaço. ☀️`; return; }
       const row = { projeto_id: pid, titulo, pontos: Math.round(pontos), frequencia: f.frequencia.value, responsavel_id: f.quem.value || null, tipo: 'manual' };
-      if (auto) Object.assign(row, { tipo: 'ritmo', categoria: auto.categoria, dias: auto.dias, frequencia: freqDosDias(auto.dias) });
+      if (auto) Object.assign(row, { tipo: 'ritmo', categoria: auto.categoria, dias: auto.dias, ciclo: auto.ciclo, frequencia: freqDosDias(auto.dias) });
       try {
         const s = await C.loja.missoes.salvar(row);
         M.missoes.push(s);

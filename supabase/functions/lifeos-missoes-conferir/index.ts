@@ -1,6 +1,6 @@
 // Life OS — Missões "dentro do ritmo": confere os períodos que já fecharam.
 // Para cada missão automática, pega o gasto da categoria no período (Ritmo API, só leitura) e a meta do mês:
-//   limite = meta mensal × dias do período ÷ 30. Dentro → grava os pontos. Acima → registra e o próximo período recomeça.
+//   limite = meta mensal × dias do período ÷ 30 (ciclo "mes": o mês do calendário inteiro, limite = meta do mês). Dentro → grava os pontos. Acima → registra e o próximo período recomeça.
 // Exige login do Supabase E que o usuário esteja em RITMO_USER_IDS (quem pode ver as finanças).
 // Grava só em lifeos_missao_conferencias e lifeos_missao_pontos (com a service role; o banco confere o resto).
 //
@@ -35,11 +35,22 @@ const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_P
 const somaDias = (s: string, n: number) => { const d = new Date(`${s}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const centavos = (n: number) => Math.round(n * 100) / 100;
 
-type Missao = { id: string; familia_id: string; projeto_id: string; titulo: string; pontos: number; categoria: string; dias: number; inicio: string };
+type Missao = { id: string; familia_id: string; projeto_id: string; titulo: string; pontos: number; categoria: string; dias: number; inicio: string; ciclo: string };
+/** último dia do mês de uma data AAAA-MM-DD */
+const fimDoMes = (s: string) => { const [a, m] = s.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 
 /** períodos fechados (fim antes de hoje), do mais antigo ao mais novo */
 function fechados(m: Missao, hoje: string) {
   const out: { ini: string; fim: string }[] = [];
+  if (m.ciclo === 'mes') { // meses do calendário, a partir do mês em que a missão começou
+    for (let ini = m.inicio.slice(0, 8) + '01', i = 0; i < 1000; i++) {
+      const fim = fimDoMes(ini);
+      if (fim >= hoje) break;
+      out.push({ ini, fim });
+      ini = somaDias(fim, 1);
+    }
+    return out;
+  }
   let ini = m.inicio;
   for (let i = 0; i < 1000; i++) {
     const fim = somaDias(ini, m.dias - 1);
@@ -77,7 +88,7 @@ Deno.serve(async (req) => {
   if (!mem) return json(req, { erro: 'sem família' }, 403);
 
   const { data: ms, error } = await admin.from('lifeos_missoes')
-    .select('id, familia_id, projeto_id, titulo, pontos, categoria, dias, inicio')
+    .select('id, familia_id, projeto_id, titulo, pontos, categoria, dias, inicio, ciclo')
     .eq('familia_id', mem.familia_id).eq('tipo', 'ritmo').eq('ativa', true);
   if (error) { console.error('missões', error.message); return json(req, { erro: 'falha ao ler as missões' }, 500); }
   if (!ms?.length) return json(req, { conferidas: [] });
@@ -105,7 +116,7 @@ Deno.serve(async (req) => {
     if (!r?.periodo || !r.mes?.existe) continue; // sem resposta (ou mês sem aba no Ritmo): tenta de novo depois
     const meta = r.mes.categorias?.find((c) => c.nome === m.categoria)?.meta;
     if (!meta || meta <= 0) continue; // categoria sem meta neste mês
-    const limite = centavos((meta * m.dias) / 30);
+    const limite = centavos(m.ciclo === 'mes' ? meta : (meta * m.dias) / 30);
     const gasto = centavos(Number(r.periodo.categorias?.[m.categoria] ?? 0));
     const dentro = gasto <= limite;
     // a conferência é única por período: se outro aparelho chegou antes, não pontua de novo
