@@ -1,16 +1,22 @@
 // Life OS — Missões (aba de Finanças): missões de economia ligadas aos projetos de vida.
 // A moeda é fictícia, "Pontos ☀️": não há dinheiro guardado nem transferências; os pontos medem o esforço do casal.
-// Fase 1: missões manuais ("Cumpri!"), no máximo 3 ativas por projeto, confete ao cumprir e ao completar um projeto.
+// Manuais: botão "Cumpri!". Automáticas "dentro do ritmo": o gasto da categoria no período tem de ficar até
+// meta mensal × dias ÷ 30; no fim do período o servidor confere sozinho (função lifeos-missoes-conferir) e pontua.
+// No máximo 3 missões ativas por projeto. Confete ao cumprir e ao completar um projeto.
 import { ymd, deYmd, diffDias } from './nucleo.js';
 import { festaSol } from './componentes.js';
 import { estadoProjetos, carregarProjetos } from './projetos.js';
 import {
   MAX_MISSOES, FREQS, ROT_FREQ, proximoPeriodo, feitaAgora, vezes, pontosDoProjeto, ativasDoProjeto,
   opcoesManuais, IDEIAS_LIVRES, campoPontos, ligarCampoPontos, lerNumero, fmtPts,
+  periodoRitmo, limitePeriodo, opcoesRitmo, freqDosDias,
 } from './missoes-nucleo.js';
 
 let C; // { st, loja, render, abrirFolha, fecharFolha, toast, esc, carregarRitmo }
-const M = { carregou: false, carregando: false, erro: null, missoes: [], pontos: [], anim: null };
+const M = { carregou: false, carregando: false, erro: null, missoes: [], pontos: [], conferencias: [], anim: null,
+  gastos: {}, conferidoEm: 0, conferindo: false };
+const automaticas = () => M.missoes.filter((m) => m.tipo === 'ritmo');
+const temAcesso = () => !C.st.fin.semAcesso;
 const esc = (s) => C.esc(s);
 const hoje = () => ymd(new Date());
 const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,13 +28,65 @@ export async function carregarMissoes() {
   M.carregando = true;
   try {
     const [l] = await Promise.all([C.loja.missoes.listar(), estadoProjetos().carregou ? null : carregarProjetos()]);
-    M.missoes = l.missoes; M.pontos = l.pontos; M.erro = null; M.carregou = true;
+    M.missoes = l.missoes; M.pontos = l.pontos; M.conferencias = l.conferencias || []; M.erro = null; M.carregou = true;
   } catch (e) {
     console.warn('Missões', e);
     M.erro = 'Não consegui carregar as missões. Verifique a internet.';
   }
   M.carregando = false;
   C.render();
+  if (M.carregou && automaticas().length) { conferirFechados(); buscarGastos(); }
+}
+
+/** fim de período: o servidor confere no Ritmo e pontua sozinho (no máximo a cada 10 min, ao abrir as Missões) */
+async function conferirFechados() {
+  if (M.conferindo || !temAcesso() || Date.now() - M.conferidoEm < 10 * 60_000) return;
+  M.conferindo = true;
+  let r = null;
+  try { r = await C.loja.missoes.conferir(); M.conferidoEm = Date.now(); } catch (e) { console.warn('Conferir missões', e); }
+  M.conferindo = false;
+  if (!r) return;
+  if (r.semAcesso) { C.st.fin.semAcesso = true; return C.render(); }
+  const novas = r.conferidas || [];
+  if (!novas.length) return;
+  const antes = Object.fromEntries(projetosVivos().map((p) => [p.id, pontosDoProjeto(p.id, M.pontos)]));
+  try { const l = await C.loja.missoes.listar(); M.missoes = l.missoes; M.pontos = l.pontos; M.conferencias = l.conferencias || []; } catch { /* mostra na próxima */ }
+  const ganhas = novas.filter((c) => c.dentro), soma = ganhas.reduce((t, c) => t + c.pontos, 0);
+  const alvo = ganhas[0] && projeto(ganhas[0].projeto_id);
+  if (alvo) M.anim = { pid: alvo.id, de: antes[alvo.id] ?? 0, para: pontosDoProjeto(alvo.id, M.pontos) };
+  if (C.st.tela !== 'financas' || C.st.fin.sub !== 'missoes') return;
+  C.render();
+  if (ganhas.length) {
+    const card = document.getElementById(`ms-p-${alvo?.id}`) || document.querySelector('.ms-proj');
+    const ret = card ? card.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 3 };
+    confetePequeno(ret); voar(`+${fmtPts(soma)} ☀️`, ret);
+    C.toast(ganhas.length === 1 ? `Dentro do ritmo! +${fmtPts(soma)} ☀️ (o app conferiu sozinho)` : `${ganhas.length} períodos dentro do ritmo! +${fmtPts(soma)} ☀️`);
+    const completo = ganhas.map((c) => projeto(c.projeto_id)).find((p) => p?.pontos_meta && (antes[p.id] ?? 0) < p.pontos_meta && pontosDoProjeto(p.id, M.pontos) >= p.pontos_meta);
+    if (completo) setTimeout(() => celebrar(completo), semMovimento() ? 0 : 900);
+  } else {
+    const m = M.missoes.find((x) => x.id === novas[0].missao_id);
+    C.toast(`${m ? m.categoria : 'A categoria'} passou um pouco do ritmo desta vez. Sem problema: o próximo período começa do zero.`);
+  }
+}
+
+/** gasto do período atual de cada automática (busca no Ritmo; guarda por 5 min) */
+async function buscarGastos(forcar = false) {
+  if (!temAcesso()) return;
+  const h = hoje(), chaves = [...new Set(automaticas().map((m) => `${periodoRitmo(m, h).ini}|${h}`))];
+  await Promise.all(chaves.map(async (k) => {
+    const g = M.gastos[k];
+    if (g && (g.buscando || (!forcar && Date.now() - g.em < 5 * 60_000))) return;
+    M.gastos[k] = { ...(g || {}), buscando: true };
+    const [inicio, fim] = k.split('|');
+    try {
+      const d = await C.loja.ritmo({ inicio, fim });
+      M.gastos[k] = { cats: d.periodo?.categorias || {}, metas: Object.fromEntries((d.mes?.categorias || []).map((c) => [c.nome, c.meta])), em: Date.now() };
+    } catch (e) {
+      if (e.status === 403) C.st.fin.semAcesso = true;
+      M.gastos[k] = { erro: true, em: Date.now() };
+    }
+    if (C.st.tela === 'financas' && C.st.fin.sub === 'missoes') C.render();
+  }));
 }
 
 const membros = () => C.st.membros || [];
@@ -71,7 +129,7 @@ export function corpoMissoes() {
     ${ultimos.length ? `<h2 class="ms-sec">Últimos pontos</h2><ul class="ms-hist">${ultimos.map((p) => {
       const pr = projeto(p.projeto_id);
       return `<li><b>+${fmtPts(p.pontos)} ☀️</b> <span>${esc(p.titulo)}${pr ? ` → ${esc(pr.titulo)}` : ''}</span>
-        <small>${esc([quemFoi(p.quem), new Date(p.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · '))}</small></li>`;
+        <small>${esc([quemFoi(p.quem) || (p.quem == null && p.missao_id ? 'automática' : ''), new Date(p.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · '))}</small></li>`;
     }).join('')}</ul>` : ''}`;
 }
 
@@ -92,6 +150,7 @@ function cartaoProjeto(p) {
 }
 
 function cartaoMissao(m) {
+  if (m.tipo === 'ritmo') return cartaoAuto(m);
   const p = projeto(m.projeto_id), feita = feitaAgora(m, M.pontos, hoje()), unica = m.frequencia === 'unica', v = vezes(m, M.pontos);
   const i = membros().findIndex((x) => x.id === m.responsavel_id), quem = i < 0 ? 'casal' : i === 0 ? 'um' : 'outro';
   return `<article class="ms-card${feita ? ' feita' : ''}" id="ms-m-${esc(m.id)}">
@@ -101,6 +160,37 @@ function cartaoMissao(m) {
     <div class="ms-linha"><span class="ms-info">${fmtPts(m.pontos)} ☀️ → ${esc(p ? p.titulo : 'projeto')}${v && !unica ? ` · cumprida ${v}×` : ''}</span>
       <button type="button" class="primario ms-cumpri" data-acao="ms-cumprir" data-id="${esc(m.id)}"${feita ? ' disabled' : ''}>${feita ? (unica ? 'Cumprida ✓' : 'Feita ✓') : 'Cumpri!'}</button></div>
     ${feita ? `<p class="ms-volta">${unica ? 'Missão concluída. Tire da lista para abrir espaço no projeto.' : `Feita neste período · ${quandoVolta(m)}`}</p>` : ''}
+  </article>`;
+}
+
+function cartaoAuto(m) {
+  const p = projeto(m.projeto_id), h = hoje(), per = periodoRitmo(m, h), v = vezes(m, M.pontos);
+  const i = membros().findIndex((x) => x.id === m.responsavel_id), quem = i < 0 ? 'casal' : i === 0 ? 'um' : 'outro';
+  const g = M.gastos[`${per.ini}|${h}`];
+  const cat = String(m.categoria || '').toLowerCase();
+  let corpo;
+  if (!temAcesso()) corpo = `<p class="ms-volta">O app confere sozinho no fim de cada período · dia ${per.dia} de ${per.n}</p>`;
+  else if (!g?.cats) corpo = `<p class="ms-volta">${g?.erro ? 'Não consegui buscar o gasto no Ritmo agora' : 'Conferindo o gasto no Ritmo…'} · dia ${per.dia} de ${per.n}</p>`;
+  else {
+    const meta = g.metas?.[m.categoria], lim = limitePeriodo(meta, m.dias), gasto = Number(g.cats[m.categoria] || 0), acima = gasto > lim;
+    corpo = meta ? `<div class="ms-linha ms-gasto"><span>gasto em ${esc(cat)}: <b>${brl(gasto)}</b> de ${brl(lim)}</span><span>dia ${per.dia} de ${per.n}</span></div>
+      <span class="fbar ms-bar-auto"><i class="${acima ? 'over' : ''}" style="width:${Math.min(100, lim ? (gasto / lim) * 100 : 0)}%"></i></span>
+      ${acima ? '<p class="ms-volta">Passou do ritmo neste período. Respira: o próximo começa do zero.</p>' : ''}`
+      : `<p class="ms-volta">${esc(m.categoria)} está sem meta neste mês no Ritmo · dia ${per.dia} de ${per.n}</p>`;
+  }
+  // resultado do período que acabou de fechar
+  const ontem = ymd(new Date(deYmd(per.ini).getTime() - 864e5));
+  const c = M.conferencias.find((x) => x.missao_id === m.id && x.periodo_fim === ontem);
+  const res = !c ? '' : `<p class="ms-resultado${c.dentro ? ' ok' : ''}">${temAcesso()
+    ? (c.dentro ? `Período encerrado: ${brl(c.gasto)} de ${brl(c.limite)}. Dentro do ritmo! O app pontuou sozinho.`
+      : `Período encerrado: passou ${brl(c.gasto - c.limite)} do ritmo. Sem pontos desta vez. O próximo período começa do zero.`)
+    : (c.dentro ? 'Período encerrado dentro do ritmo! O app pontuou sozinho.' : 'O último período passou do ritmo. O próximo começa do zero.')}</p>`;
+  return `<article class="ms-card ms-auto" id="ms-m-${esc(m.id)}">
+    <div class="ms-linha"><span class="ms-pill ms-${quem}">${esc(ROT_FREQ[m.frequencia])} · ${esc(nomeQuem(m.responsavel_id))}</span>
+      <span class="ms-linha"><span class="ms-tag-auto">auto</span><button type="button" class="ms-x" data-acao="ms-tirar" data-id="${esc(m.id)}" aria-label="Tirar a missão ${esc(m.titulo)}">×</button></span></div>
+    <p class="ms-tit">${esc(m.titulo)}</p>
+    ${corpo}${res}
+    <p class="ms-info ms-info-auto">${fmtPts(m.pontos)} ☀️ → ${esc(p ? p.titulo : 'projeto')}${v ? ` · conquistada ${v}×` : ''}</p>
   </article>`;
 }
 
@@ -158,7 +248,7 @@ function voar(txt, ret) {
 
 // ---------- ações ----------
 async function cumprir(id, botao) {
-  const m = M.missoes.find((x) => x.id === id); if (!m || feitaAgora(m, M.pontos, hoje())) return;
+  const m = M.missoes.find((x) => x.id === id); if (!m || m.tipo === 'ritmo' || feitaAgora(m, M.pontos, hoje())) return;
   const ret = botao.getBoundingClientRect();
   const p = projeto(m.projeto_id), meta = Number(p?.pontos_meta) || 0, antes = pontosDoProjeto(m.projeto_id, M.pontos);
   botao.disabled = true;
@@ -259,12 +349,19 @@ function abrirNova() {
     <label class="campo"><span>Título</span><input name="titulo" maxlength="200" placeholder="Ex.: Café em casa de segunda a sexta" autocomplete="off"></label>
     <label class="campo"><span>Pontos ☀️</span><input name="pontos" inputmode="numeric" placeholder="Ex.: 50" autocomplete="off"></label>
     <div class="campo"><span>Frequência</span>${seg('frequencia', FREQS, 'semanal')}</div>
+    <p class="ms-volta" id="ms-auto-nota" hidden>Automática: no fim de cada período o app confere o gasto no Ritmo e pontua sozinho.</p>
     <div class="campo"><span>Quem</span>${seg('quem', quem, '')}</div>
     <label class="campo"><span>Para qual projeto</span><select name="projeto">${opcoesProj}</select></label>
     <p class="ms-aviso" id="ms-aviso" role="status">${livres.length ? '' : `Todos os projetos já têm ${MAX_MISSOES} missões. Cumpra ou tire uma para abrir espaço. ☀️`}</p>
     <div class="acoes"><span></span><button type="submit" class="primario"${livres.length ? '' : ' disabled'}>Criar missão</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
-    let ops = [];
+    let ops = [], auto = null;
+    /** automática escolhida: a frequência fica presa ao período (semana, quinzena ou mês) */
+    const escolhaAuto = (o) => {
+      auto = o;
+      f.querySelectorAll('[name="frequencia"]').forEach((r) => { r.disabled = !!o && r.value !== freqDosDias(o.dias); });
+      folha.querySelector('#ms-auto-nota').hidden = !o;
+    };
     const preencherCats = () => { const c = folha.querySelector('#ms-cats'); if (c) c.innerHTML = chipsCategorias(); };
     // categorias reais do Ritmo: se ainda não vieram, busca agora e completa a lista quando chegarem
     if (!C.st.fin.dados && !C.st.fin.semAcesso) C.carregarRitmo().then(preencherCats);
@@ -273,13 +370,14 @@ function abrirNova() {
       if (cat) {
         folha.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-pressed', String(b === cat)));
         const c = categorias().find((x) => x.nome === cat.dataset.cat);
-        ops = c ? opcoesManuais(c.nome) : IDEIAS_LIVRES;
+        ops = c ? [...(temAcesso() ? opcoesRitmo(c.nome, c.meta) : []), ...opcoesManuais(c.nome)] : IDEIAS_LIVRES;
+        escolhaAuto(null);
         folha.querySelector('#ms-insight').innerHTML = c
           ? `<p class="ms-insight">No Ritmo, a meta de ${esc(c.nome.toLowerCase())} é <b>${brl(c.meta)} por mês</b> (≈ ${brl((c.meta * 7) / 30)} por semana).</p>`
           : '<p class="ms-insight">Ideias soltas, sem categoria da planilha. Escolha uma ou escreva a sua.</p>';
         folha.querySelector('#ms-opcoes').innerHTML = ops.map((o, i) => `<button type="button" class="ms-op" data-op="${i}">
           <span class="ms-op-tit">${esc(o.titulo)}</span><span class="ms-nivel ms-${esc(o.nivel === 'média' ? 'media' : o.nivel)}">${esc(o.nivel)}</span>
-          <small>${esc(ROT_FREQ[o.frequencia])} · sugestão: <b>${fmtPts(o.pontos)} ☀️</b></small></button>`).join('')
+          <small>${o.auto ? `limite no período: ${brl(o.limite)} · o app confere sozinho · ` : `${esc(ROT_FREQ[o.frequencia])} · `}sugestão: <b>${fmtPts(o.pontos)} ☀️</b></small></button>`).join('')
           + '<button type="button" class="ms-op" data-op="-1"><span class="ms-op-tit">Escrever a minha</span></button>';
         return;
       }
@@ -289,6 +387,7 @@ function abrirNova() {
         const o = ops[Number(op.dataset.op)];
         if (o) { f.titulo.value = o.titulo; f.pontos.value = o.pontos; f.querySelector(`[name="frequencia"][value="${o.frequencia}"]`).checked = true; }
         else { f.titulo.value = ''; f.pontos.value = ''; f.titulo.focus(); }
+        escolhaAuto(o?.auto ? o : null);
       }
     });
     f.projeto.addEventListener('change', () => { folha.querySelector('#ms-aviso').textContent = ''; });
@@ -301,10 +400,12 @@ function abrirNova() {
       const pid = f.projeto.value;
       if (!pid || ativasDoProjeto(pid, M.missoes) >= MAX_MISSOES) { aviso.textContent = `Esse projeto já tem ${MAX_MISSOES} missões. Cumpra ou tire uma para abrir espaço. ☀️`; return; }
       const row = { projeto_id: pid, titulo, pontos: Math.round(pontos), frequencia: f.frequencia.value, responsavel_id: f.quem.value || null, tipo: 'manual' };
+      if (auto) Object.assign(row, { tipo: 'ritmo', categoria: auto.categoria, dias: auto.dias, frequencia: freqDosDias(auto.dias) });
       try {
         const s = await C.loja.missoes.salvar(row);
         M.missoes.push(s);
-        C.fecharFolha(); C.render(); C.toast('Missão criada ☀️');
+        C.fecharFolha(); C.render(); C.toast(s.tipo === 'ritmo' ? 'Missão criada. O app confere sozinho no fim de cada período ☀️' : 'Missão criada ☀️');
+        if (s.tipo === 'ritmo') buscarGastos();
         requestAnimationFrame(() => document.getElementById(`ms-m-${s.id}`)?.scrollIntoView({ behavior: semMovimento() ? 'auto' : 'smooth', block: 'center' }));
       } catch (e) {
         aviso.textContent = e.limite ? `Esse projeto já tem ${MAX_MISSOES} missões. Cumpra ou tire uma para abrir espaço. ☀️` : 'Não consegui criar. Verifique a internet.';

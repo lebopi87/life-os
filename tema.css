@@ -721,3 +721,11 @@
   :root[data-tema="sol"] body[data-sol] .ms-proj.ms-pulo { animation: ms-pulo .5s var(--sol-mola); }
   @keyframes ms-pulo { 40% { transform: scale(1.03); } }
 }
+/* missões automáticas */
+:root[data-tema="sol"] body[data-sol] .ms-tag-auto { background: var(--sol-marrom); color: var(--sol-creme); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-gasto { color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .ms-gasto b { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-card .ms-bar-auto { height: 10px; background: var(--sol-trilho); overflow: hidden; }
+:root[data-tema="sol"] body[data-sol] .ms-card.feita .ms-bar-auto, :root[data-tema="sol"] body[data-sol] .ms-auto .ms-bar-auto { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .ms-resultado { background: var(--sol-trilho); color: var(--sol-marrom); border-left-color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .ms-resultado.ok { background: var(--sol-sol); border-left-color: var(--sol-destaque); }

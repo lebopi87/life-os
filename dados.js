@@ -158,7 +158,7 @@ function lojaDemo() {
     pets: petsDemo(itens, novo),
     async membros() { return saudeDemoInst.membros.map((m) => ({ ...m })); },
     async convidar() { throw new Error('No modo demonstração nenhum convite é enviado.'); },
-    async ritmo(params) { await espera(); return ritmoDemo(params?.mes); },
+    async ritmo(params) { await espera(); return ritmoDemo(params?.mes, params); },
     async marcar(id, data) { feitos.push({ item_id: id, data }); },
     async desmarcar(id, data) { const k = feitos.findIndex((f) => f.item_id === id && f.data === data); if (k >= 0) feitos.splice(k, 1); },
   };
@@ -649,11 +649,12 @@ function erroMissao(error) {
 function missoesSupabase(sb) {
   return {
     async listar() {
-      const [m, p] = await Promise.all([
+      const [m, p, c] = await Promise.all([
         sb.from('lifeos_missoes').select('*').eq('ativa', true).order('created_at'),
         sb.from('lifeos_missao_pontos').select('id, missao_id, projeto_id, titulo, pontos, periodo, quem, created_at').order('created_at'),
+        sb.from('lifeos_missao_conferencias').select('missao_id, periodo_inicio, periodo_fim, gasto, limite, dentro, created_at').order('periodo_inicio'),
       ]);
-      return { missoes: ok(m), pontos: ok(p) };
+      return { missoes: ok(m), pontos: ok(p), conferencias: ok(c) };
     },
     async salvar(row) {
       const q = row.id ? sb.from('lifeos_missoes').update(row).eq('id', row.id) : sb.from('lifeos_missoes').insert(row);
@@ -670,6 +671,12 @@ function missoesSupabase(sb) {
       return data;
     },
     async desfazer(pontoId) { ok(await sb.from('lifeos_missao_pontos').delete().eq('id', pontoId)); },
+    /** automáticas: o servidor confere os períodos que fecharam (lê o Ritmo) e pontua as que ficaram dentro */
+    async conferir() {
+      const { data, error } = await sb.functions.invoke('lifeos-missoes-conferir', { body: {} });
+      if (error) throw error;
+      return data;
+    },
   };
 }
 function missoesDemo() {
@@ -680,7 +687,9 @@ function missoesDemo() {
     { id: 'ms-a', projeto_id: 'p2', titulo: 'Café em casa de segunda a sexta', pontos: 40, frequencia: 'semanal', responsavel_id: null, tipo: 'manual', inicio: '2026-11-02', ativa: true },
     { id: 'ms-b', projeto_id: 'p2', titulo: 'Levar marmita 4 dias na semana', pontos: 60, frequencia: 'semanal', responsavel_id: 'm1', tipo: 'manual', inicio: '2026-11-02', ativa: true },
     { id: 'ms-c', projeto_id: 'p1', titulo: 'Vender a bicicleta parada', pontos: 150, frequencia: 'unica', responsavel_id: 'm2', tipo: 'manual', inicio: '2026-11-10', ativa: true },
+    { id: 'ms-d', projeto_id: 'p1', titulo: '1 semana de gastos em Mercado dentro do ritmo', pontos: 50, frequencia: 'semanal', responsavel_id: null, tipo: 'ritmo', categoria: 'Mercado', dias: 7, inicio: ymd(somaDias(new Date(), -9)), ativa: true },
   ];
+  const conferencias = [];
   const pontos = [
     { id: 'pt-1', missao_id: null, projeto_id: 'p2', titulo: 'Pontos de outubro', pontos: 800, periodo: '2026-10-01', quem: 'u2', created_at: '2026-10-31T12:00:00Z' },
     { id: 'pt-2', missao_id: 'ms-a', projeto_id: 'p2', titulo: 'Café em casa de segunda a sexta', pontos: 40, periodo: '2026-11-16', quem: 'u2', created_at: '2026-11-20T12:00:00Z' },
@@ -699,12 +708,13 @@ function missoesDemo() {
     return m.inicio;
   };
   return {
-    async listar() { await espera(); return { missoes: copia(missoes.filter((m) => m.ativa)), pontos: copia(pontos) }; },
+    async listar() { await espera(); return { missoes: copia(missoes.filter((m) => m.ativa)), pontos: copia(pontos), conferencias: copia(conferencias) }; },
     async salvar(row) {
       let m = row.id && missoes.find((x) => x.id === row.id);
       const pid = row.projeto_id || m?.projeto_id;
       if ((!m || m.projeto_id !== pid) && missoes.filter((x) => x.ativa && x.projeto_id === pid).length >= 3) erroMissao({ hint: 'limite_missoes' });
       if (m) Object.assign(m, row); else { m = { tipo: 'manual', responsavel_id: null, inicio: hoje, ativa: true, ...row, id: id() }; missoes.push(m); }
+      if (m.tipo === 'ritmo') m.frequencia = { 7: 'semanal', 15: 'quinzenal' }[m.dias] || 'mensal';
       return { ...m };
     },
     async tirar(mid) { const m = missoes.find((x) => x.id === mid); if (m) m.ativa = false; },
@@ -712,6 +722,7 @@ function missoesDemo() {
       await espera();
       const m = missoes.find((x) => x.id === mid && x.ativa);
       if (!m) throw new Error('Missão não encontrada.');
+      if (m.tipo !== 'manual') throw new Error('Esta missão é conferida sozinha pelo app.');
       const per = periodo(m);
       if (pontos.some((p) => p.missao_id === mid && p.periodo === per)) erroMissao({ code: '23505' });
       const p = { id: id(), missao_id: mid, projeto_id: m.projeto_id, titulo: m.titulo, pontos: m.pontos, periodo: per, quem: 'u1', created_at: new Date().toISOString() };
@@ -719,6 +730,22 @@ function missoesDemo() {
       return { ...p };
     },
     async desfazer(pid) { const i = pontos.findIndex((x) => x.id === pid); if (i >= 0) pontos.splice(i, 1); },
+    // imita a função lifeos-missoes-conferir: períodos fechados, gasto "do Ritmo" de mentira (78% do limite → dentro)
+    async conferir() {
+      await new Promise((r) => setTimeout(r, 600));
+      const novas = [];
+      for (const m of missoes.filter((x) => x.ativa && x.tipo === 'ritmo')) {
+        for (let ini = m.inicio; ymd(somaDias(new Date(ini + 'T12:00'), m.dias - 1)) < hoje; ini = ymd(somaDias(new Date(ini + 'T12:00'), m.dias))) {
+          if (conferencias.some((c) => c.missao_id === m.id && c.periodo_inicio === ini)) continue;
+          const meta = { Mercado: 1500, 'Alimentação': 900, Lazer: 600, Transporte: 400, 'Cuidados pessoais': 250 }[m.categoria] || 300;
+          const limite = Math.round((meta * m.dias) / 30 * 100) / 100, gasto = Math.round(limite * 0.78 * 100) / 100, dentro = gasto <= limite;
+          const c = { missao_id: m.id, projeto_id: m.projeto_id, periodo_inicio: ini, periodo_fim: ymd(somaDias(new Date(ini + 'T12:00'), m.dias - 1)), gasto, limite, dentro, pontos: dentro ? m.pontos : 0, created_at: new Date().toISOString() };
+          conferencias.push(c); novas.push(c);
+          if (dentro) pontos.push({ id: id(), missao_id: m.id, projeto_id: m.projeto_id, titulo: m.titulo, pontos: m.pontos, periodo: ini, quem: null, created_at: new Date().toISOString() });
+        }
+      }
+      return { conferidas: novas };
+    },
   };
 }
 
@@ -943,7 +970,7 @@ function petsDemo(itensAgenda, novoItem) {
 }
 
 /** Números inventados, no mesmo formato que a Ritmo API devolve (só para o modo demonstração). */
-function ritmoDemo(mes) {
+function ritmoDemo(mes, params = {}) {
   const cats = [['🛒', 'Mercado', 1500, 1180], ['🍽️', 'Alimentação', 900, 610], ['🎉', 'Lazer', 600, 520], ['🚌', 'Transporte', 400, 210], ['💈', 'Cuidados pessoais', 250, 90]];
   const frac = 26 / 30;
   const categorias = cats.map(([icone, nome, meta, gasto]) => ({
@@ -957,8 +984,11 @@ function ritmoDemo(mes) {
   const soma = (a) => a.reduce((s, x) => s + x.valor, 0);
   const R = soma(pessoas), F = soma(fixos), V = soma(variaveis), E = soma(economia), SL = R - F - V - E;
   const chave = mes || '2026-11';
+  // período (missões "dentro do ritmo"): ~60% do ritmo, proporcional aos dias
+  const dias = params.inicio && params.fim ? Math.round((new Date(params.fim) - new Date(params.inicio)) / 864e5) + 1 : 0;
+  const periodo = dias ? { inicio: params.inicio, fim: params.fim, categorias: Object.fromEntries(cats.map(([, nome, meta]) => [nome, Math.round(meta / 30 * dias * 0.6 * 100) / 100])) } : undefined;
   return {
-    versao: 1, geradoEm: new Date().toISOString(),
+    versao: 1, geradoEm: new Date().toISOString(), periodo,
     mes: { data: '2026-11-26', nome: 'Novembro 2026', existe: true, gasto, meta, deveria, situacao: gasto - deveria > 0 ? 'acima' : 'abaixo', diferenca: Math.abs(gasto - deveria), categorias },
     fluxo: {
       chave, nome: { '2026-10': 'Outubro 2026', '2026-11': 'Novembro 2026', '2026-12': 'Dezembro 2026' }[chave] || chave, atual: chave === '2026-11',

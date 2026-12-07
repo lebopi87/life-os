@@ -49,3 +49,22 @@ test('soma de pontos e missões ativas por projeto', () => {
   assert.equal(pontosDoProjeto('p', pontos), 110);
   assert.equal(ativasDoProjeto('p', [{ projeto_id: 'p' }, { projeto_id: 'p', ativa: false }, { projeto_id: 'q' }]), 1);
 });
+
+test('automáticas: limite = meta mensal × dias ÷ 30', async () => {
+  const { limitePeriodo, opcoesRitmo } = await import('../missoes-nucleo.js');
+  assert.equal(limitePeriodo(1800, 7), 420);
+  assert.equal(limitePeriodo(400, 15), 200);
+  assert.equal(limitePeriodo(1000, 7), 233.33);
+  const o = opcoesRitmo('Mercado', 1800);
+  assert.deepEqual(o.map((x) => [x.dias, x.frequencia, x.pontos, x.limite]), [[7, 'semanal', 50, 420], [15, 'quinzenal', 100, 900], [30, 'mensal', 200, 1800]]);
+  assert.equal(o[0].titulo, '1 semana de gastos em Mercado dentro do ritmo');
+});
+
+test('automáticas: período em blocos a partir do início, "dia X de N"', async () => {
+  const { periodoRitmo } = await import('../missoes-nucleo.js');
+  const m = { inicio: '2026-12-01', dias: 7 };
+  assert.deepEqual(periodoRitmo(m, '2026-12-01'), { ini: '2026-12-01', fim: '2026-12-07', dia: 1, n: 7 });
+  assert.deepEqual(periodoRitmo(m, '2026-12-07'), { ini: '2026-12-01', fim: '2026-12-07', dia: 7, n: 7 });
+  assert.deepEqual(periodoRitmo(m, '2026-12-08'), { ini: '2026-12-08', fim: '2026-12-14', dia: 1, n: 7 });
+  assert.deepEqual(periodoRitmo({ inicio: '2026-12-20', dias: 15 }, '2027-01-05'), { ini: '2027-01-04', fim: '2027-01-18', dia: 2, n: 15 });
+});

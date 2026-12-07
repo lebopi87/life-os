@@ -679,3 +679,11 @@ div.pt-linha { padding: 8px 0; }
   animation: ms-voa 1.2s cubic-bezier(.2, .8, .2, 1) forwards; }
 @keyframes ms-voa { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -12px) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -140px) scale(.85); } }
 @media (prefers-reduced-motion: reduce) { .ms-bar i { transition: none; } .ms-voa { display: none; } }
+/* missões automáticas ("dentro do ritmo") */
+.ms-tag-auto { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; background: var(--superficie-2); }
+.ms-gasto { font-size: 13px; margin-top: 2px; }
+.ms-gasto b { font-weight: 600; }
+.ms-card .ms-bar-auto { display: block; height: 10px; margin: 6px 0 2px; }
+.ms-resultado { margin: 8px 0 0; padding: 8px 10px; font-size: 13px; border-left: 4px solid var(--texto-2); background: var(--superficie-2); }
+.ms-resultado.ok { border-left-color: var(--primaria); }
+.ms-info-auto { display: block; margin: 8px 0 0; }

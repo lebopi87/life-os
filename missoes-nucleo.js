@@ -42,7 +42,30 @@ export function sugestoesPontos(valor) {
   return [['tranquila', redondo(v * 0.25)], ['equilibrada', redondo(v * 0.5)], ['1 ponto por real', v]];
 }
 
-export const fmtPts = (n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');
+// ---------- automáticas "dentro do ritmo" ----------
+/** Limite do período = meta mensal da categoria × dias do período ÷ 30 (em centavos redondos). */
+export const limitePeriodo = (metaMes, dias) => Math.round(((Number(metaMes) || 0) * dias) / 30 * 100) / 100;
+
+/** Período atual de uma automática: blocos de `dias` dias contados a partir do início da missão. */
+export function periodoRitmo(m, hoje) {
+  const passou = Math.max(0, Math.round((deYmd(hoje) - deYmd(m.inicio)) / 864e5));
+  const k = Math.floor(passou / m.dias);
+  const ini = ymd(somaDias(deYmd(m.inicio), k * m.dias));
+  return { ini, fim: ymd(somaDias(deYmd(ini), m.dias - 1)), dia: (passou % m.dias) + 1, n: m.dias };
+}
+
+const PERIODOS_RITMO = [[7, '1 semana', 50], [15, '1 quinzena', 100], [30, '1 mês', 200]];
+const FREQ_DIAS = { 7: 'semanal', 15: 'quinzenal', 30: 'mensal' };
+export const freqDosDias = (dias) => FREQ_DIAS[dias] || 'mensal';
+/** As 3 automáticas de uma categoria: semana, quinzena e mês "dentro do ritmo". */
+export function opcoesRitmo(categoria, metaMes) {
+  return PERIODOS_RITMO.map(([dias, nome, pontos]) => ({
+    nivel: 'auto', auto: true, dias, categoria, pontos, frequencia: freqDosDias(dias), limite: limitePeriodo(metaMes, dias),
+    titulo: `${nome} de gastos em ${categoria} dentro do ritmo`,
+  }));
+}
+
+export const fmtPts =(n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');
 
 /** Campo "Pontos necessários ☀️" com as sugestões (usado no formulário do projeto e nas Missões). */
 export const campoPontos = (atual, preco) => `<div class="campo ms-campo-pontos"><label for="ms-pontos-meta">Pontos necessários ☀️ <small>(para as Missões)</small></label>
