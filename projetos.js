@@ -76,6 +76,10 @@ export async function carregarProjetos() {
   C.render();
 }
 /** depois de mexer em etapas/estágio: recarrega e avisa a agenda (e o Google) */
+/** usado também pelas Missões: excluir de vez ou marcar como conquista (atualiza a lista e a agenda) */
+export async function excluirProjetoDeFora(id) { await C.loja.projetos.excluirProjeto(id); if (P.sel === id) P.sel = null; await depois({ agenda: true }); }
+export async function conquistarDeFora(id) { await C.loja.projetos.salvarProjeto({ id, status: 'concluido' }); P.sub = 'concluido'; await depois({ agenda: true }); }
+
 async function depois({ agenda = false } = {}) {
   await carregarProjetos();
   if (agenda) C.agendaMudou();

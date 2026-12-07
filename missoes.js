@@ -5,7 +5,7 @@
 // No máximo 3 missões ativas por projeto. Confete ao cumprir e ao completar um projeto.
 import { ymd, deYmd, diffDias } from './nucleo.js';
 import { festaSol } from './componentes.js';
-import { estadoProjetos, carregarProjetos } from './projetos.js';
+import { estadoProjetos, carregarProjetos, excluirProjetoDeFora, conquistarDeFora } from './projetos.js';
 import {
   MAX_MISSOES, FREQS, ROT_FREQ, proximoPeriodo, feitaAgora, vezes, pontosDoProjeto, ativasDoProjeto,
   opcoesManuais, IDEIAS_LIVRES, campoPontos, ligarCampoPontos, lerNumero, fmtPts,
@@ -302,9 +302,26 @@ function abrirProjeto(pid) {
     ${campoPontos(p.pontos_meta, p.valor_estimado)}
     ${lanc.length ? `<p class="ms-passo">Últimos pontos deste projeto</p><ul class="ms-hist">${lanc.map((x) => `<li><b>+${fmtPts(x.pontos)} ☀️</b> <span>${esc(x.titulo)}</span>
       <button type="button" class="ms-x" data-tirar-ponto="${esc(x.id)}" aria-label="Tirar estes pontos">×</button></li>`).join('')}</ul>` : ''}
-    <div class="acoes"><span></span><button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
+    <div class="acoes"><span class="pj-acoes-sec">${p.pontos_meta && pontosDoProjeto(pid, M.pontos) >= p.pontos_meta ? '<button type="button" class="pilula" data-fim="conquista">Já compramos!</button>' : ''}
+      <button type="button" class="pilula perigo" data-fim="excluir">Excluir</button></span><button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
     ligarCampoPontos(f);
+    folha.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-fim]'); if (!b) return;
+      const excluir = b.dataset.fim === 'excluir';
+      if (excluir && !confirm(`Excluir "${p.titulo}"? Saem também as missões, os pontos, as etapas e os registros de dinheiro dele. Não dá para desfazer.`)) return;
+      try {
+        if (excluir) await excluirProjetoDeFora(pid);
+        else { // as missões dele param (as automáticas não são mais conferidas); os pontos ficam no histórico
+          for (const ms of M.missoes.filter((y) => y.projeto_id === pid)) await C.loja.missoes.tirar(ms.id);
+          await conquistarDeFora(pid);
+        }
+        M.missoes = M.missoes.filter((x) => x.projeto_id !== pid);
+        if (excluir) M.pontos = M.pontos.filter((x) => x.projeto_id !== pid);
+        C.fecharFolha(); C.render();
+        C.toast(excluir ? 'Projeto excluído' : 'Conquista! Ele foi para Projetos › Conquistas 🎉');
+      } catch { C.toast('Não consegui fazer isso agora.'); }
+    });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const n = f.pontos_meta.value.trim() ? lerNumero(f.pontos_meta.value) : null;
