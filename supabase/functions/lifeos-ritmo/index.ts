@@ -41,11 +41,15 @@ Deno.serve(async (req) => {
   if (!PERMITIDOS.includes(user.id)) return json(req, { erro: 'sem acesso às finanças' }, 403);
   if (!API_URL || !API_TOKEN) return json(req, { erro: 'Ritmo ainda não configurado (faltam segredos)' }, 503);
 
-  const { data, mes } = await req.json().catch(() => ({}));
+  const { data, mes, inicio, fim } = await req.json().catch(() => ({}));
+  const dia = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
   const corpo = {
     token: API_TOKEN,
-    data: typeof data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null,
+    data: dia(data),
     mes: typeof mes === 'string' && /^\d{4}-\d{2}$/.test(mes) ? mes : null,
+    // período opcional: a Ritmo API devolve também o gasto de cada categoria entre as duas datas
+    inicio: dia(inicio),
+    fim: dia(fim),
   };
 
   try {

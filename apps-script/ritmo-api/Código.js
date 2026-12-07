@@ -22,14 +22,51 @@ function doPost(e) {
     return json_({ erro: 'não autorizado' });
   }
   try {
-    return json_(Ritmo.dadosLifeOS({
-      planilha: props.getProperty('PLANILHA_ID'),
+    var planilha = props.getProperty('PLANILHA_ID');
+    var dados = Ritmo.dadosLifeOS({
+      planilha: planilha,
       data: /^\d{4}-\d{2}-\d{2}$/.test(corpo.data || '') ? corpo.data : null,
       mes: /^\d{4}-\d{2}$/.test(corpo.mes || '') ? corpo.mes : null
-    }));
+    });
+    // Opcional: gasto de cada categoria entre duas datas (missões "dentro do ritmo" do Life OS)
+    var periodo = periodoValido_(corpo.inicio, corpo.fim);
+    if (periodo) dados.periodo = gastoNoPeriodo_(planilha, periodo.inicio, periodo.fim);
+    return json_(dados);
   } catch (err) {
     return json_({ erro: String((err && err.message) || err) });
   }
+}
+
+/** { inicio, fim } se as duas datas forem válidas, em ordem e com no máximo 62 dias; senão null. */
+function periodoValido_(inicio, fim) {
+  var re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(inicio || '') || !re.test(fim || '') || inicio > fim) return null;
+  var dias = (Date.parse(fim + 'T00:00:00Z') - Date.parse(inicio + 'T00:00:00Z')) / 864e5;
+  return dias >= 0 && dias <= 62 ? { inicio: inicio, fim: fim } : null;
+}
+
+/**
+ * Soma o gasto de cada categoria entre inicio e fim (datas inclusivas), lendo a aba "Gastos":
+ * coluna A = data, B = categoria, H = valor. Só lê; não grava nada.
+ */
+function gastoNoPeriodo_(planilhaId, inicio, fim) {
+  var ss = SpreadsheetApp.openById(planilhaId);
+  var tz = ss.getSpreadsheetTimeZone();
+  var g = ss.getSheetByName('Gastos');
+  var categorias = {}, total = 0;
+  var ultima = g ? g.getLastRow() : 0;
+  if (ultima >= 2) {
+    g.getRange(2, 1, ultima - 1, 8).getValues().forEach(function (r) {
+      if (!(r[0] instanceof Date)) return;
+      var dia = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if (dia < inicio || dia > fim) return;
+      var cat = String(r[1]).trim(), valor = Number(r[7]) || 0;
+      if (!cat || !valor) return;
+      categorias[cat] = (categorias[cat] || 0) + valor;
+      total += valor;
+    });
+  }
+  return { inicio: inicio, fim: fim, categorias: categorias, total: total };
 }
 
 function doGet() {
