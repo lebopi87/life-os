@@ -19,6 +19,7 @@ function barra(gasto, meta, deveria) {
 const pillRitmo = (m) => `<span class="fpill ${m.situacao === 'acima' ? 'neg' : 'pos'}">${rs(m.diferenca)} ${m.situacao === 'acima' ? 'acima' : 'abaixo'} do ritmo</span>`;
 
 import { anel, cabCard, barraFina, visualNovo, LISTRAS_TOPO } from './componentes.js';
+import { corpoMissoes } from './missoes.js';
 
 /** cartão de Finanças no Hoje, visual novo: anel gasto × meta, barra com a marca de "deveria estar". */
 export function cardHojeV2(fin) {
@@ -62,7 +63,12 @@ export function telaFinancas(fin) {
   const sub = fin.sub || 'mes';
   const seg = `<div class="seg fseg" role="tablist">
     <button type="button" role="tab" data-acao="fin-sub" data-sub="mes" aria-selected="${sub === 'mes'}">Mês</button>
-    <button type="button" role="tab" data-acao="fin-sub" data-sub="renda" aria-selected="${sub === 'renda'}">Renda</button></div>`;
+    <button type="button" role="tab" data-acao="fin-sub" data-sub="renda" aria-selected="${sub === 'renda'}">Renda</button>
+    <button type="button" role="tab" data-acao="fin-sub" data-sub="missoes" aria-selected="${sub === 'missoes'}">Missões</button></div>`;
+  // Missões: pontos ☀️ dos projetos (não dependem do acesso ao Ritmo)
+  if (sub === 'missoes') return `${LISTRAS_TOPO}<header class="topo"><div><p class="sobre">Finanças · pontos ☀️</p><h1>Missões</h1></div>
+      <button class="icone" type="button" data-acao="ms-nova" aria-label="Nova missão">+</button></header>
+    ${seg}${corpoMissoes()}`;
   let corpo;
   if (fin.semAcesso) corpo = '<p class="vazio">Esta conta não tem acesso às finanças.</p>';
   else if (!fin.dados) corpo = fin.erro ? erroBox(fin.erro) : '<p class="vazio">Buscando no Ritmo…</p>';

@@ -667,3 +667,57 @@
   :root[data-tema="sol"] body[data-sol] .rc-balao:active { transform: scale(.97); transition-duration: .08s; }
   :root[data-tema="sol"] body[data-sol] .rc-msg:last-child { animation: sol-entra var(--sol-max) var(--sol-saida) both; }
 }
+
+/* =====================================================================
+   MISSÕES (Finanças): projetos em marrom com barra listrada, missões em creme
+   ===================================================================== */
+:root[data-tema="sol"] {
+  --sol-trilho-escuro: color-mix(in srgb, var(--sol-creme) 22%, var(--sol-marrom));   /* trilho sobre o cartão marrom */
+}
+:root[data-tema="sol"] body[data-sol] .ms-intro, :root[data-tema="sol"] body[data-sol] .ms-sec,
+:root[data-tema="sol"] body[data-sol] .ms-passo, :root[data-tema="sol"] body[data-sol] .ms-info,
+:root[data-tema="sol"] body[data-sol] .ms-volta, :root[data-tema="sol"] body[data-sol] .ms-hist small { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .ms-sec { font-family: var(--sol-fonte); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-proj-bt {
+  background: var(--sol-marrom); color: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio); font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] .ms-proj-nome { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-num b { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 30px; color: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .ms-proj .fbar { height: 14px; background: var(--sol-trilho-escuro); overflow: hidden; }
+:root[data-tema="sol"] body[data-sol] .ms-bar i { transition: width .9s var(--sol-saida); }
+:root[data-tema="sol"] body[data-sol] .ms-slots i { background: var(--sol-trilho-escuro); }
+:root[data-tema="sol"] body[data-sol] .ms-slots i.on { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .ms-proj.pronto .ms-falta { background: var(--sol-sol); color: var(--sol-marrom); border-radius: 999px; padding: 2px 10px; font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-chip {
+  background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid transparent; font-family: var(--sol-fonte);
+}
+:root[data-tema="sol"] body[data-sol] .ms-chip[aria-pressed="true"] { background: var(--sol-sol); border-color: var(--sol-marrom); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .ms-card {
+  background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); border-radius: var(--sol-raio); color: var(--sol-marrom);
+}
+:root[data-tema="sol"] body[data-sol] .ms-card.feita { background: var(--sol-trilho); }
+:root[data-tema="sol"] body[data-sol] .ms-pill { background: var(--sol-sol); color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-pill.ms-outro { background: var(--sol-listra-3); }
+:root[data-tema="sol"] body[data-sol] .ms-pill.ms-casal { background: var(--sol-trilho); border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .ms-x { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .ms-tit { font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-cumpri:disabled { background: var(--sol-trilho); color: var(--sol-texto-2); border-color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .ms-hist b { color: var(--sol-marrom); font-weight: 500; }
+:root[data-tema="sol"] body[data-sol] .ms-insight { background: var(--sol-trilho); border-left-color: var(--sol-destaque); color: var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .ms-op { background: var(--sol-creme); border: var(--sol-borda) solid var(--sol-marrom); color: var(--sol-marrom); border-radius: var(--sol-raio-p); font-family: var(--sol-fonte); }
+:root[data-tema="sol"] body[data-sol] .ms-op[aria-pressed="true"] { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .ms-op small { color: var(--sol-texto-2); }
+:root[data-tema="sol"] body[data-sol] .ms-nivel { background: var(--sol-trilho); color: var(--sol-marrom); border: var(--sol-borda) solid var(--sol-marrom); }
+:root[data-tema="sol"] body[data-sol] .ms-nivel.ms-desafio { background: var(--sol-sol); }
+:root[data-tema="sol"] body[data-sol] .ms-voa { font-family: var(--sol-fonte-titulo); font-weight: 400; font-size: 28px; color: var(--sol-destaque); }
+:root[data-tema="sol"] body[data-sol] .ms-festa-txt { color: var(--sol-marrom); }
+@media (prefers-reduced-motion: no-preference) {
+  /* ao tocar: mola */
+  :root[data-tema="sol"] body[data-sol] .ms-proj-bt, :root[data-tema="sol"] body[data-sol] .ms-op,
+  :root[data-tema="sol"] body[data-sol] .ms-cumpri { transition: transform var(--sol-max) var(--sol-mola); }
+  :root[data-tema="sol"] body[data-sol] .ms-proj-bt:active, :root[data-tema="sol"] body[data-sol] .ms-op:active,
+  :root[data-tema="sol"] body[data-sol] .ms-cumpri:not(:disabled):active { transform: scale(.96); transition-duration: .08s; }
+  /* o projeto que ganhou pontos dá um pulinho */
+  :root[data-tema="sol"] body[data-sol] .ms-proj.ms-pulo { animation: ms-pulo .5s var(--sol-mola); }
+  @keyframes ms-pulo { 40% { transform: scale(1.03); } }
+}

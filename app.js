@@ -8,6 +8,7 @@ import { LISTRAS_TOPO, visualNovo, temaSol, contarNumeros, icone, anel, faixaSem
 import { cardHoje, cardHojeV2, telaFinancas } from './financas.js';
 import { initSaude, telaSaude, carregarSaude, acaoSaude, abrirNaSaude, prepararArquivo } from './saude.js';
 import { initPets, telaPets, carregarPets, acaoPets, abrirNoPet } from './pets.js';
+import { initMissoes, carregarMissoes, acaoMissoes, depoisDeDesenhar as missoesDesenhadas } from './missoes.js';
 import { initChat, iniciarChat, carregarChat, acaoChat, cardRecados, vistoNoHoje } from './chat.js';
 import { initCompras, telaCompras, iniciarCompras, carregarCompras, acaoCompras, cardComprasHoje, cardComprasHojeV2 } from './compras.js';
 import { initProjetos, telaProjetos, carregarProjetos, acaoProjetos, abrirNoProjeto, cardProjetoHoje, cardProjetoHojeV2 } from './projetos.js';
@@ -275,6 +276,7 @@ function render() {
     : st.tela === 'financas' ? telaFinancas(st.fin) : st.tela === 'saude' ? telaSaude() : st.tela === 'projetos' ? telaProjetos() : st.tela === 'compras' ? telaCompras() : st.tela === 'pets' ? telaPets() : telaMes();
   if (st.tela === 'hoje' && passou < 1.2) contarNumeros(tela);
   if (st.tela === 'hoje') vistoNoHoje();
+  if (st.tela === 'financas' && st.fin.sub === 'missoes') missoesDesenhadas();
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === (['semana', 'mes'].includes(st.tela) ? 'agenda' : st.tela) ? 'page' : 'false'));
 }
 
@@ -719,6 +721,7 @@ document.addEventListener('click', (ev) => {
   if (acao.startsWith('pj-')) return acaoProjetos(acao, b);
   if (acao.startsWith('cp-')) return acaoCompras(acao, b);
   if (acao.startsWith('rc-')) return acaoChat(acao, b);
+  if (acao.startsWith('ms-')) return acaoMissoes(acao, b);
   if (acao.startsWith('pt-')) return acaoPets(acao, b);
   const mudarMes = (n) => { const r = st.refMes; st.refMes = new Date(r.getFullYear(), r.getMonth() + n, 1); };
   switch (acao) {
@@ -734,7 +737,7 @@ document.addEventListener('click', (ev) => {
       break;
     }
     case 'abrir-fin': st.tela = 'financas'; st.fin.sub = 'mes'; render(); window.scrollTo(0, 0); carregarRitmo(); break;
-    case 'fin-sub': st.fin.sub = b.dataset.sub; render(); break;
+    case 'fin-sub': st.fin.sub = b.dataset.sub; render(); if (st.fin.sub === 'missoes') carregarMissoes(); break;
     case 'fin-atualizar': carregarRitmo(); break;
     case 'fin-mes': if (b.dataset.mes) { st.fin.mes = b.dataset.mes; carregarRitmo(); } break;
     case 'novo': abrirItem({ dia: dia || (st.tela === 'mes' ? st.diaSel : null) }); break;
@@ -771,7 +774,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target.id === 'fin-sel' && ev.target.value) { st.fin.mes = ev.target.value; carregarRitmo(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); carregarChat(); carregarFoto(); if (st.tela === 'pets') carregarPets(); }
+  if (document.visibilityState === 'visible' && st.carregou) { carregar(); agendarSync(); carregarRitmo({ seVelho: true }); carregarProjetos(); carregarCompras(); carregarChat(); carregarFoto(); if (st.tela === 'pets') carregarPets(); if (st.tela === 'financas' && st.fin.sub === 'missoes') carregarMissoes(); }
 });
 
 // ---------- login ----------
@@ -869,6 +872,7 @@ async function iniciar() {
     agendaMudou: () => { carregar(); agendarSync(0); } }); // a Saúde mexeu na agenda: recarrega e manda para o Google
   initPets({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,
     agendaMudou: () => { carregar(); agendarSync(0); } });
+  initMissoes({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, carregarRitmo });
   initChat({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, abrirItem });
   initCompras({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara });
   initProjetos({ st, get loja() { return loja; }, render, abrirFolha, fecharFolha, toast, esc, irPara,

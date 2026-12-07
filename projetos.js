@@ -2,6 +2,7 @@
 // Etapas com data viram tarefa compartilhada na agenda (os gatilhos do banco cuidam disso).
 import { ymd, deYmd, diffDias, montarInicio, interpretar, dataAmigavel } from './nucleo.js';
 import { anel, cabCard, barraFina, visualNovo, icone, LISTRAS_TOPO, temaSol, festaSol } from './componentes.js';
+import { campoPontos, ligarCampoPontos, lerNumero } from './missoes-nucleo.js';
 
 let C; // contexto do app: { st, loja, render, abrirFolha, fecharFolha, toast, esc, agendaMudou, irPara }
 export function initProjetos(ctx) {
@@ -11,6 +12,8 @@ export function initProjetos(ctx) {
 }
 
 const P = { carregou: false, carregando: false, erro: null, projetos: [], etapas: [], aportes: [], visao: null, sub: 'em_andamento', sel: null, arquivados: false };
+/** os projetos carregados (as Missões usam a mesma lista) */
+export const estadoProjetos = () => P;
 const esc = (s) => C.esc(s);
 const SUBS = [['sonho', 'Sonhos'], ['em_andamento', 'Em andamento'], ['concluido', 'Conquistas'], ['visao', 'Visão']];
 const ESTAGIOS = [['sonho', 'Sonho'], ['em_andamento', 'Em andamento'], ['concluido', 'Concluído']];
@@ -253,19 +256,24 @@ function abrirProjeto(p) {
       <div class="campo"><span>Prioridade</span>${segRadio('prioridade', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], p.prioridade)}</div>
       <div class="duas"><label class="campo"><span>Prazo</span><input type="date" name="prazo" value="${esc(p.prazo || '')}"></label>
         <label class="campo"><span>Valor estimado (R$)</span><input name="valor" inputmode="decimal" value="${p.valor_estimado != null ? esc(String(p.valor_estimado).replace('.', ',')) : ''}" placeholder="Ex.: 30.000" autocomplete="off"></label></div>
+      ${campoPontos(p.pontos_meta, p.valor_estimado)}
       <label class="campo"><span>Descrição</span><textarea name="descricao" rows="3">${esc(p.descricao || '')}</textarea></label>
     </details>
     <div class="acoes">${novo ? '<span></span>' : `<span class="pj-acoes-sec"><button type="button" class="pilula" data-p="arquivar">${p.status === 'arquivado' ? 'Desarquivar' : 'Arquivar'}</button>
       <button type="button" class="pilula perigo" data-p="excluir">Excluir</button></span>`}<button type="submit" class="primario">Salvar</button></div></form>`, (folha) => {
     const f = folha.querySelector('form');
     if (novo) f.titulo.focus();
+    ligarCampoPontos(f);
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const titulo = f.titulo.value.trim();
       if (!titulo) return C.toast('Dê um nome ao projeto.');
       const valor = f.valor.value.trim() ? lerValor(f.valor.value) : null;
       if (f.valor.value.trim() && (valor == null || valor < 0)) return C.toast('Valor estimado inválido.');
-      const row = { titulo, emoji: f.emoji.value.trim() || null, prioridade: f.prioridade.value, prazo: f.prazo.value || null, valor_estimado: valor, descricao: f.descricao.value.trim() || null };
+      const pts = f.pontos_meta.value.trim() ? lerNumero(f.pontos_meta.value) : null;
+      if (f.pontos_meta.value.trim() && !(pts >= 1 && pts <= 10000000)) return C.toast('Pontos necessários: use um número a partir de 1.');
+      const row = { titulo, emoji: f.emoji.value.trim() || null, prioridade: f.prioridade.value, prazo: f.prazo.value || null, valor_estimado: valor,
+        pontos_meta: pts ? Math.round(pts) : null, descricao: f.descricao.value.trim() || null };
       if (novo) row.status = f.status.value; else row.id = p.id;
       try {
         const s = await C.loja.projetos.salvarProjeto(row);

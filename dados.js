@@ -27,6 +27,7 @@ async function lojaSupabase() {
     async membros() { return ok(await sb.from('lifeos_membros').select('id, familia_id, nome, apelido, email, user_id').order('created_at')); },
     saude: saudeSupabase(sb),
     projetos: projetosSupabase(sb),
+    missoes: missoesSupabase(sb),
     compras: comprasSupabase(sb),
     chat: chatSupabase(sb),
     pets: petsSupabase(sb),
@@ -151,6 +152,7 @@ function lojaDemo() {
     async pedirLinkSenha() {},
     saude: saudeDemoInst,
     projetos: projetosDemo(itens, novo),
+    missoes: missoesDemo(),
     compras: comprasDemo(),
     chat: chatDemo(),
     pets: petsDemo(itens, novo),
@@ -556,8 +558,9 @@ function projetosDemo(itensAgenda, novoItem) {
   let seq = 0;
   const id = () => `pj-${++seq}`;
   const projetos = [
-    { id: 'p1', titulo: 'Viagem para o Japão', emoji: '🗾', status: 'em_andamento', prioridade: 'alta', prazo: d(300), valor_estimado: 30000, descricao: 'Primavera, ver as cerejeiras.', criado_por: 'u1', created_at: '2026-06-01' },
-    { id: 'p2', titulo: 'Reforma da cozinha', emoji: '🍳', status: 'em_andamento', prioridade: 'media', prazo: d(120), valor_estimado: 18000, descricao: null, criado_por: 'u2', created_at: '2026-08-01' },
+    { id: 'p1', titulo: 'Viagem para o Japão', emoji: '🗾', status: 'em_andamento', prioridade: 'alta', prazo: d(300), valor_estimado: 30000, pontos_meta: 7500, descricao: 'Primavera, ver as cerejeiras.', criado_por: 'u1', created_at: '2026-06-01' },
+    { id: 'p2', titulo: 'Reforma da cozinha', emoji: '🍳', status: 'em_andamento', prioridade: 'media', prazo: d(120), valor_estimado: 18000, pontos_meta: 1000, descricao: null, criado_por: 'u2', created_at: '2026-08-01' },
+    { id: 'p6', titulo: 'Ar-condicionado', emoji: '❄️', status: 'em_andamento', prioridade: 'alta', prazo: null, valor_estimado: 3000, descricao: null, criado_por: 'u1', created_at: '2026-11-20' },
     { id: 'p3', titulo: 'Casa na praia', emoji: '🏖️', status: 'sonho', prioridade: 'baixa', prazo: null, valor_estimado: 450000, descricao: null, criado_por: 'u1', created_at: '2026-03-01' },
     { id: 'p4', titulo: 'Aprender a velejar', emoji: '⛵', status: 'sonho', prioridade: 'media', prazo: null, valor_estimado: null, descricao: null, criado_por: 'u2', created_at: '2026-04-01' },
     { id: 'p5', titulo: 'Quitar o carro', emoji: '🚗', status: 'concluido', prioridade: 'alta', prazo: '2026-09-30', valor_estimado: 12000, concluido_em: '2026-09-20', descricao: null, criado_por: 'u1', created_at: '2026-01-10' },
@@ -633,6 +636,89 @@ function projetosDemo(itensAgenda, novoItem) {
       if (v) Object.assign(v, { texto, revisado_em: ymd(new Date()) }); else { v = { id: id(), horizonte, texto, revisado_em: ymd(new Date()) }; visao.push(v); }
       return { ...v };
     },
+  };
+}
+
+// ---------- Missões (pontos ☀️ fictícios para os projetos) ----------
+/** erro do banco "3 missões ativas" vira um erro reconhecível pela tela */
+function erroMissao(error) {
+  if (error?.hint === 'limite_missoes') { const e = new Error('Este projeto já tem 3 missões ativas.'); e.limite = true; throw e; }
+  if (error?.code === '23505') { const e = new Error('Já cumprida neste período.'); e.jaFeita = true; throw e; }
+  throw error;
+}
+function missoesSupabase(sb) {
+  return {
+    async listar() {
+      const [m, p] = await Promise.all([
+        sb.from('lifeos_missoes').select('*').eq('ativa', true).order('created_at'),
+        sb.from('lifeos_missao_pontos').select('id, missao_id, projeto_id, titulo, pontos, periodo, quem, created_at').order('created_at'),
+      ]);
+      return { missoes: ok(m), pontos: ok(p) };
+    },
+    async salvar(row) {
+      const q = row.id ? sb.from('lifeos_missoes').update(row).eq('id', row.id) : sb.from('lifeos_missoes').insert(row);
+      const { data, error } = await q.select().single();
+      if (error) erroMissao(error);
+      return data;
+    },
+    /** tira a missão da lista (os pontos já ganhos continuam no projeto) */
+    async tirar(id) { ok(await sb.from('lifeos_missoes').update({ ativa: false }).eq('id', id)); },
+    /** o banco preenche projeto, título, pontos e período a partir da própria missão */
+    async cumprir(missaoId) {
+      const { data, error } = await sb.from('lifeos_missao_pontos').insert({ missao_id: missaoId }).select().single();
+      if (error) erroMissao(error);
+      return data;
+    },
+    async desfazer(pontoId) { ok(await sb.from('lifeos_missao_pontos').delete().eq('id', pontoId)); },
+  };
+}
+function missoesDemo() {
+  const hoje = ymd(new Date());
+  let seq = 0;
+  const id = () => `ms-${++seq}`;
+  const missoes = [
+    { id: 'ms-a', projeto_id: 'p2', titulo: 'Café em casa de segunda a sexta', pontos: 40, frequencia: 'semanal', responsavel_id: null, tipo: 'manual', inicio: '2026-11-02', ativa: true },
+    { id: 'ms-b', projeto_id: 'p2', titulo: 'Levar marmita 4 dias na semana', pontos: 60, frequencia: 'semanal', responsavel_id: 'm1', tipo: 'manual', inicio: '2026-11-02', ativa: true },
+    { id: 'ms-c', projeto_id: 'p1', titulo: 'Vender a bicicleta parada', pontos: 150, frequencia: 'unica', responsavel_id: 'm2', tipo: 'manual', inicio: '2026-11-10', ativa: true },
+  ];
+  const pontos = [
+    { id: 'pt-1', missao_id: null, projeto_id: 'p2', titulo: 'Pontos de outubro', pontos: 800, periodo: '2026-10-01', quem: 'u2', created_at: '2026-10-31T12:00:00Z' },
+    { id: 'pt-2', missao_id: 'ms-a', projeto_id: 'p2', titulo: 'Café em casa de segunda a sexta', pontos: 40, periodo: '2026-11-16', quem: 'u2', created_at: '2026-11-20T12:00:00Z' },
+    { id: 'pt-3', missao_id: 'ms-b', projeto_id: 'p2', titulo: 'Levar marmita 4 dias na semana', pontos: 60, periodo: '2026-11-23', quem: 'u1', created_at: '2026-11-27T12:00:00Z' },
+    { id: 'pt-4', missao_id: 'ms-a', projeto_id: 'p2', titulo: 'Café em casa de segunda a sexta', pontos: 40, periodo: '2026-11-23', quem: 'u1', created_at: '2026-11-28T12:00:00Z' },
+    { id: 'pt-5', missao_id: null, projeto_id: 'p1', titulo: 'Pontos de outubro', pontos: 1200, periodo: '2026-10-01', quem: 'u1', created_at: '2026-10-31T12:00:00Z' },
+  ];
+  const copia = (l) => l.map((x) => ({ ...x }));
+  const espera = () => new Promise((r) => setTimeout(r, 80));
+  // mesma regra de período do banco (semana começa na segunda)
+  const periodo = (m) => {
+    const d = new Date();
+    if (m.frequencia === 'semanal') return ymd(somaDias(d, -((d.getDay() + 6) % 7)));
+    if (m.frequencia === 'quinzenal') return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() <= 15 ? 1 : 16));
+    if (m.frequencia === 'mensal') return ymd(new Date(d.getFullYear(), d.getMonth(), 1));
+    return m.inicio;
+  };
+  return {
+    async listar() { await espera(); return { missoes: copia(missoes.filter((m) => m.ativa)), pontos: copia(pontos) }; },
+    async salvar(row) {
+      let m = row.id && missoes.find((x) => x.id === row.id);
+      const pid = row.projeto_id || m?.projeto_id;
+      if ((!m || m.projeto_id !== pid) && missoes.filter((x) => x.ativa && x.projeto_id === pid).length >= 3) erroMissao({ hint: 'limite_missoes' });
+      if (m) Object.assign(m, row); else { m = { tipo: 'manual', responsavel_id: null, inicio: hoje, ativa: true, ...row, id: id() }; missoes.push(m); }
+      return { ...m };
+    },
+    async tirar(mid) { const m = missoes.find((x) => x.id === mid); if (m) m.ativa = false; },
+    async cumprir(mid) {
+      await espera();
+      const m = missoes.find((x) => x.id === mid && x.ativa);
+      if (!m) throw new Error('Missão não encontrada.');
+      const per = periodo(m);
+      if (pontos.some((p) => p.missao_id === mid && p.periodo === per)) erroMissao({ code: '23505' });
+      const p = { id: id(), missao_id: mid, projeto_id: m.projeto_id, titulo: m.titulo, pontos: m.pontos, periodo: per, quem: 'u1', created_at: new Date().toISOString() };
+      pontos.push(p);
+      return { ...p };
+    },
+    async desfazer(pid) { const i = pontos.findIndex((x) => x.id === pid); if (i >= 0) pontos.splice(i, 1); },
   };
 }
 
